@@ -10,4 +10,4 @@ WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 DATABASE_PATH=/data/spb.sqlite
 COPY --from=build /app/.output ./.output
 EXPOSE 3000
-CMD ["node", ".output/server/index.mjs"]
+CMD ["node", "--max-semi-space-size=2", ".output/server/index.mjs"]
