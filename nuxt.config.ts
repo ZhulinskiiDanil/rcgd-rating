@@ -1,6 +1,7 @@
 export default defineNuxtConfig({
   compatibilityDate: "2026-10-06",
   buildDir: ".nuxt",
+  css: ["~/assets/competition.scss"],
   devtools: { enabled: false },
   modules: ["nuxt-auth-utils"],
   runtimeConfig: {

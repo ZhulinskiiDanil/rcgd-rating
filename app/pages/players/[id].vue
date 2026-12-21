@@ -84,6 +84,8 @@ const allRecords = computed(
           r.active &&
           !r.deletedAt &&
           level &&
+          (!level.equivalentToId ||
+            effectivePercent({ ...r, note: "" }) === 100) &&
           (hasLevelPage(level) || eligibleProgressIds.value.has(r.id))
         );
       })
@@ -152,10 +154,12 @@ const records = computed(() =>
     const level = levelMap.value.get(record.levelId)!;
     return (
       (tier.value === "all" ||
-        (listTier(level) ??
-          ((hypotheticalPosition(level, orderedLevels.value) ?? Infinity) <= 75
-            ? "main"
-            : "extended")) === tier.value) &&
+        (!level.equivalentToId &&
+          (listTier(level) ??
+            ((hypotheticalPosition(level, orderedLevels.value) ?? Infinity) <=
+            75
+              ? "main"
+              : "extended")) === tier.value)) &&
       (outcome.value === "all" ||
         (outcome.value === "first"
           ? firstRecordIds.value.includes(record.id)
@@ -215,6 +219,11 @@ const personalResults = computed(() =>
           video: recordVideoUrl(record),
           achievedAt: record.achievedAt,
           isFirstRk: !!record.isFirstRk,
+          isVerifier: !!record.isVerifier || level.verificationPlayerId === id,
+          equivalent: level.equivalentToId
+            ? (levelMap.value.get(level.equivalentToId)?.name ??
+              "удалённому уровню")
+            : undefined,
         },
       ];
     }),
@@ -288,48 +297,64 @@ useHead({ title: () => `${player.value?.name} · СПб Demonlist` });
         <strong>#{{ neighbors.next.rank }} · {{ neighbors.next.name }}</strong>
       </NuxtLink>
     </nav>
-    <div class="identity">
-      <UserAvatar :name="player.name" :url="player.avatar" size="large" />
-      <div class="identity-text">
-        <h1 :class="{ inactive: player.inactive }">{{ player.name }}</h1>
-        <p v-if="player.role" class="role-label" :class="player.role">
-          {{
-            player.role === "head-admin"
-              ? "Главный администратор"
-              : player.role === "senior-admin"
-                ? "Старший администратор"
-                : "Администратор"
-          }}
-        </p>
-        <div class="district">
-          <AppIcon name="map" /><NuxtLink
-            v-if="player.districtId && districtHasPage"
-            :to="'/districts/' + player.districtId"
-            >{{ player.districtName }}</NuxtLink
-          ><span v-else>{{ player.districtName || "Район не назначен" }}</span>
+    <div class="profile-lead">
+      <div>
+        <div class="identity">
+          <UserAvatar :name="player.name" :url="player.avatar" size="large" />
+          <div class="identity-text">
+            <h1 :class="{ inactive: player.inactive }">{{ player.name }}</h1>
+            <p v-if="player.role" class="role-label" :class="player.role">
+              {{
+                player.role === "head-admin"
+                  ? "Главный администратор"
+                  : player.role === "senior-admin"
+                    ? "Старший администратор"
+                    : "Администратор"
+              }}
+            </p>
+            <div class="district">
+              <AppIcon name="map" /><NuxtLink
+                v-if="player.districtId && districtHasPage"
+                :to="'/districts/' + player.districtId"
+                >{{ player.districtName }}</NuxtLink
+              ><span v-else>{{
+                player.districtName || "Район не назначен"
+              }}</span>
+            </div>
+          </div>
+          <a
+            v-if="player.gdlId"
+            class="global-profile"
+            :href="'https://demonlist.org/profile/' + player.gdlId"
+            target="_blank"
+            rel="noopener"
+            ><AppIcon name="globe" /> Global Demonlist <AppIcon name="external"
+          /></a>
+        </div>
+        <p v-if="player.bio" class="bio">{{ player.bio }}</p>
+      </div>
+      <div class="highlighted-result">
+        <div v-if="hardest" aria-hidden="true" class="result-cover">
+          <LevelArtwork :level="hardest" eager />
+        </div>
+        <div class="hardest-panel">
+          <span>Хардест</span
+          ><NuxtLink
+            v-if="hardest && hasLevelPage(hardest)"
+            :to="`/levels/${hardest.id}`"
+            >{{ hardest.name }}</NuxtLink
+          ><strong v-else-if="hardest">{{ hardest.name }}</strong
+          ><strong v-else>Нет результатов</strong
+          ><span v-if="hardestResult?.kind === 'progress'"
+            >{{ formatPosition(hardestResult.percent) }}%</span
+          ><span v-if="hardest?.equivalentToId"
+            >Приравнен к
+            {{
+              levelMap.get(hardest.equivalentToId)?.name ?? "удалённому уровню"
+            }}</span
+          ><span v-else-if="hardestPosition">#{{ hardestPosition }} в СПб</span>
         </div>
       </div>
-      <a
-        v-if="player.gdlId"
-        class="global-profile"
-        :href="'https://demonlist.org/profile/' + player.gdlId"
-        target="_blank"
-        rel="noopener"
-        ><AppIcon name="globe" /> Global Demonlist <AppIcon name="external"
-      /></a>
-    </div>
-    <p v-if="player.bio" class="bio">{{ player.bio }}</p>
-    <div class="hardest-panel">
-      <span>Хардест</span
-      ><NuxtLink
-        v-if="hardest && hasLevelPage(hardest)"
-        :to="`/levels/${hardest.id}`"
-        >{{ hardest.name }}</NuxtLink
-      ><strong v-else-if="hardest">{{ hardest.name }}</strong
-      ><strong v-else>Нет результатов</strong
-      ><span v-if="hardestResult?.kind === 'progress'"
-        >{{ formatPosition(hardestResult.percent) }}%</span
-      ><span v-if="hardestPosition">#{{ hardestPosition }} в СПб</span>
     </div>
     <dl class="profile-stats">
       <div>

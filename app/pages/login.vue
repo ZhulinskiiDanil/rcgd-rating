@@ -46,11 +46,9 @@ async function submit() {
 <template>
   <section class="login-layout">
     <div class="login-context">
-      <h1>Твой профиль<br />в листе города.</h1>
-      <p>
-        Игроки, достижения и самые сложные демоны Петербурга — в одном месте.
-      </p>
-      <NuxtLink to="/" class="back-link"
+      <h1>Профиль игрока</h1>
+      <p>Войдите, чтобы управлять профилем. Рейтинг и рекорды доступны всем.</p>
+      <NuxtLink to="/demonlist" class="back-link"
         ><AppIcon name="list" :size="17" /> Смотреть лист без входа</NuxtLink
       >
     </div>

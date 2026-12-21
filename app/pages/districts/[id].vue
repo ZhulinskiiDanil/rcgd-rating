@@ -28,7 +28,10 @@ const districtLevels = computed(() => {
     ...extras.value.map((extra) => extra.levelId),
   ]);
   return data.value.levels
-    .filter((level) => ids.has(level.id) && !level.listExcluded)
+    .filter(
+      (level) =>
+        ids.has(level.id) && !level.listExcluded && !level.equivalentToId,
+    )
     .toSorted(
       (a, b) =>
         Number(!hasLevelPage(a)) - Number(!hasLevelPage(b)) ||
@@ -81,24 +84,33 @@ useHead({ title: () => `${district.value?.name} · СПб Demonlist` });
         label="Редактировать район"
       />
     </header>
-    <div class="identity">
-      <div class="identity-text">
-        <h1>{{ district.name }}</h1>
-        <p>
-          {{
-            district.region === "spb"
-              ? "Санкт-Петербург"
-              : "Ленинградская область"
-          }}
-        </p>
+    <div class="profile-lead">
+      <div>
+        <div class="identity">
+          <div class="identity-text">
+            <h1>{{ district.name }}</h1>
+            <p>
+              {{
+                district.region === "spb"
+                  ? "Санкт-Петербург"
+                  : "Ленинградская область"
+              }}
+            </p>
+          </div>
+        </div>
       </div>
-    </div>
-    <div class="hardest-panel">
-      <span>Хардест района</span
-      ><NuxtLink v-if="hardest" :to="`/levels/${hardest.id}`">{{
-        hardest.name
-      }}</NuxtLink
-      ><span v-if="hardest?.localRank">#{{ hardest.localRank }} в СПб</span>
+      <div class="highlighted-result">
+        <div v-if="hardest" aria-hidden="true" class="result-cover">
+          <LevelArtwork :level="hardest" eager />
+        </div>
+        <div class="hardest-panel">
+          <span>Хардест района</span
+          ><NuxtLink v-if="hardest" :to="`/levels/${hardest.id}`">{{
+            hardest.name
+          }}</NuxtLink
+          ><span v-if="hardest?.localRank">#{{ hardest.localRank }} в СПб</span>
+        </div>
+      </div>
     </div>
     <dl class="profile-stats">
       <div>

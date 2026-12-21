@@ -2,6 +2,8 @@ import Database from "better-sqlite3";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { resolveDatabasePath } from "./path";
+import { migrateAudit } from "../services/admin-undo";
+import { migrateEventRevision } from "./event-revision";
 import { migrateCommunity } from "./community";
 import { migrateAccountSecurity } from "./account-security";
 import { migrateRegionalVictors } from "./regional-victors";
@@ -72,6 +74,9 @@ export function db() {
     migrateHistoryCorrections(connection);
     migrateRatingHistory(connection);
     migrateRecordControls(connection);
+    migrateEventRevision(connection);
+    migrateAudit(connection);
+    connection.pragma("recursive_triggers = ON");
     const cities = [
       "Адмиралтейский",
       "Василеостровский",

@@ -34,7 +34,9 @@ const players = computed(() =>
 const linkedLevels = computed(
   () =>
     new Set(
-      data.value?.levels.filter(hasLevelPage).map((level) => level.id) ?? [],
+      data.value?.levels
+        .filter((l) => !l.equivalentToId && hasLevelPage(l))
+        .map((level) => level.id) ?? [],
     ),
 );
 const linkedDistricts = computed(

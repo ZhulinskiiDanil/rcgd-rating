@@ -72,12 +72,17 @@ const neighbors = computed(() => {
     next: index >= 0 ? ranked[index + 1] : null,
   };
 });
+const equivalent = computed(() =>
+  data.value?.levels.find((l) => l.id === level.value?.equivalentToId),
+);
 const statusLabel = computed(() =>
-  level.value?.status === "main"
-    ? "Main list"
-    : level.value?.status === "extended"
-      ? "Extended list"
-      : "Legacy list",
+  level.value?.equivalentToId
+    ? "Вне списка"
+    : level.value?.status === "main"
+      ? "Main list"
+      : level.value?.status === "extended"
+        ? "Extended list"
+        : "Legacy list",
 );
 const lengthLabel = computed(() =>
   level.value?.length
@@ -94,7 +99,10 @@ useHead({ title: () => `${level.value?.name} · СПб Demonlist` });
         <NuxtLink
           :to="{
             path: '/demonlist',
-            query: level.status === 'main' ? {} : { list: level.status },
+            query:
+              level.equivalentToId || level.status === 'main'
+                ? {}
+                : { list: level.status },
           }"
           ><AppIcon :name="level.status === 'legacy' ? 'archive' : 'list'" />{{
             statusLabel
@@ -188,6 +196,9 @@ useHead({ title: () => `${level.value?.name} · СПб Demonlist` });
           <span v-if="level.localRank" class="local-rank"
             >#{{ level.localRank }} <span>в СПб</span></span
           >
+          <span v-else-if="level.equivalentToId" class="unranked"
+            >Вне общего листа</span
+          >
           <span v-else class="unranked">Legacy list</span>
           <span v-if="level.globalRank" class="global-rank"
             ><AppIcon name="globe" />#{{ level.globalRank }} в Global
@@ -195,6 +206,19 @@ useHead({ title: () => `${level.value?.name} · СПб Demonlist` });
           >
         </div>
         <h1>{{ level.name }}</h1>
+        <p v-if="level.equivalentToId" class="equivalent-note">
+          Приравнен к
+          <NuxtLink
+            v-if="equivalent && hasLevelPage(equivalent)"
+            :to="'/levels/' + equivalent.id"
+            >{{ equivalent.name }}</NuxtLink
+          ><strong v-else>{{ equivalent?.name ?? "удалённому уровню" }}</strong>
+          {{
+            equivalent?.localRank
+              ? " · #" + equivalent.localRank + " в СПб"
+              : " · вне зачёта"
+          }}
+        </p>
         <p class="creator">
           {{
             level.creator ? `Опубликовано: ${level.creator}` : "Автор не указан"

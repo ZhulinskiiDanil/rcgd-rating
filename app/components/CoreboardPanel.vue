@@ -27,6 +27,7 @@ const top = computed(() =>
       (level) =>
         !level.deletedAt &&
         !level.listExcluded &&
+        !level.equivalentToId &&
         level.globalRank &&
         level.globalRank <= 150,
     )

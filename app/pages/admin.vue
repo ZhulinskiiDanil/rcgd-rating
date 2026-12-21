@@ -17,6 +17,28 @@ const { data, refresh, error: loadError } = await useFetch("/api/admin");
 const { viewAsUser } = useAdminView();
 const can = (p: Permission) =>
   !!user.value?.headAdmin || !!user.value?.permissions.includes(p);
+const visibilityBusy = ref(false),
+  visibilityError = ref("");
+async function toggleNews() {
+  if (!data.value || visibilityBusy.value) return;
+  visibilityBusy.value = true;
+  visibilityError.value = "";
+  try {
+    await $fetch("/api/admin/visibility", {
+      method: "POST",
+      body: { hidden: !data.value.newsHidden },
+    });
+    await Promise.all([
+      refresh(),
+      refreshNuxtData(["visibility", "/api/news"]),
+    ]);
+  } catch {
+    visibilityError.value =
+      "Не удалось изменить видимость новостей. Обновите страницу.";
+  } finally {
+    visibilityBusy.value = false;
+  }
+}
 const tabs = computed(() => [
   ...(can("players:write") ? [{ key: "players", label: "Игроки" }] : []),
   ...(can("levels:write") ? [{ key: "levels", label: "Уровни" }] : []),
@@ -179,6 +201,24 @@ async function syncDates() {
       <h2>{{ tabs.find((t) => t.key === tab)?.label }}</h2>
       <p>{{ sectionInfo[tab] }}</p>
     </div>
+    <section
+      v-if="tab === 'news' && user?.headAdmin"
+      class="visibility-control"
+    >
+      <p>
+        {{
+          data?.newsHidden
+            ? "Вкладка и лента закрыты для всех. Записи сохранены."
+            : "Новости видны всем посетителям."
+        }}
+      </p>
+      <button :disabled="visibilityBusy" @click="toggleNews">
+        {{ data?.newsHidden ? "Показать новости" : "Скрыть новости от всех" }}
+      </button>
+      <p v-if="visibilityError" role="alert" class="error">
+        {{ visibilityError }}
+      </p>
+    </section>
     <AdminEditor
       v-if="editor"
       :resource="tab as EntityResource"
@@ -188,7 +228,11 @@ async function syncDates() {
       :allow-create="editor.create"
       @saved="saved"
     />
-    <AdminAuditLog v-if="tab === 'audit'" />
+    <AdminAuditLog
+      v-if="tab === 'audit'"
+      :head="!!user?.headAdmin"
+      @undone="refresh()"
+    />
     <AdminAccountRecovery
       v-if="tab === 'recovery'"
       :accounts="data?.accounts ?? []"

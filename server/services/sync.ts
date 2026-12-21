@@ -324,19 +324,33 @@ export function applyGlobal(
     if (!incoming.has(old.gdlId!))
       db().prepare("UPDATE levels SET globalRank=NULL WHERE id=?").run(old.id);
   clearBelowMikaVideos(db());
-  if (!thresholds) return;
-  const byName = new Map(thresholds.map((t) => [normalizedName(t.name), t]));
+  return thresholds ? applyThresholds(thresholds) : [];
+}
+
+export function applyThresholds(thresholds: Threshold[]) {
+  const levels = all<Level>("SELECT * FROM levels");
+  const unmatched: string[] = [];
+  const byName = new Map<string, Threshold | null>();
+  for (const threshold of thresholds) {
+    const key = normalizedName(threshold.name);
+    byName.set(key, byName.has(key) ? null : threshold);
+  }
   const counts = new Map<string, number>();
   levels
-    .filter((l) => l.placement && l.placement <= 150)
+    .filter((l) => l.globalRank && l.globalRank <= 150)
     .forEach((l) =>
       counts.set(
         normalizedName(l.name),
         (counts.get(normalizedName(l.name)) ?? 0) + 1,
       ),
     );
-  for (const l of all<Level>("SELECT * FROM levels")) {
-    if (l.thresholdSource === "manual" || l.deletedAt || l.listExcluded)
+  for (const l of levels) {
+    if (
+      l.thresholdSource === "manual" ||
+      l.deletedAt ||
+      l.listExcluded ||
+      l.equivalentToId
+    )
       continue;
     const base = normalizedName(l.name);
     const explicit =
@@ -345,21 +359,21 @@ export function applyGlobal(
       ? byName.get(normalizedName(explicit))
       : (byName.get(normalizedName(`${l.name} (${l.creator})`)) ??
         (counts.get(base) === 1 ? byName.get(base) : undefined));
-    const old = existing.get(l.gdlId);
+    // Keep known values if Coreboard lags behind a name change in the global list.
+    if (!threshold && l.globalRank && l.globalRank <= 150) {
+      unmatched.push(l.name);
+      continue;
+    }
     const t =
       l.globalRank && l.globalRank <= 150 ? (threshold?.t ?? null) : null;
     const T =
       l.globalRank && l.globalRank <= 150 ? (threshold?.T ?? null) : null;
-    if (
-      old &&
-      (old.listPercent !== t || old.endPercent !== T) &&
-      l.status !== "catalog"
-    )
+    if ((l.listPercent !== t || l.endPercent !== T) && l.status !== "catalog")
       logChange(
         "threshold",
         l.id,
         `${l.name}: обновлены проценты`,
-        { t: old.listPercent, T: old.endPercent },
+        { t: l.listPercent, T: l.endPercent },
         { t, T },
       );
     db()
@@ -368,6 +382,25 @@ export function applyGlobal(
       )
       .run(t, T, t === null ? null : CORE, l.id);
   }
+  return unmatched;
+}
+
+function markThresholdUpdate() {
+  db()
+    .prepare(
+      "INSERT INTO settings(key,value) VALUES ('coreUpdatedAt',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+    )
+    .run(new Date().toISOString());
+}
+
+// A delayed or failed global import must not hold up an overdue Coreboard update.
+export async function refreshCoreboard() {
+  const thresholds = parseCoreboard(await sourceText(CORE));
+  return mutate("Обновление процентов Coreboard", null, () => {
+    const unmatched = applyThresholds(thresholds);
+    markThresholdUpdate();
+    return unmatched;
+  });
 }
 
 export function mergeRecords(playerId: number, incoming: GlobalRecord[]) {
@@ -622,7 +655,12 @@ export async function synchronize(actorId: number | null = null) {
         `Не удалось получить даты ${videoDates.unavailable} видео; можно указать их вручную`,
       );
     const summary = mutate("Синхронизация источников", actorId, () => {
-      applyGlobal(levels, thresholds);
+      const unmatched = applyGlobal(levels, thresholds);
+      if (unmatched.length)
+        warnings.push(
+          "Не сопоставлены уровни Coreboard, предыдущие значения сохранены — " +
+            unmatched.join(", "),
+        );
       if (names) {
         const missing = importSheet(names, levels);
         if (missing.length)
@@ -646,12 +684,7 @@ export async function synchronize(actorId: number | null = null) {
           mergeRecords(playerId, values);
       }
       refreshRecordDates(videoDates.dates, actorId);
-      if (thresholds)
-        db()
-          .prepare(
-            "INSERT OR REPLACE INTO settings(key,value) VALUES ('coreUpdatedAt',?)",
-          )
-          .run(new Date().toISOString());
+      if (thresholds) markThresholdUpdate();
       db()
         .prepare(
           "INSERT OR REPLACE INTO settings(key,value) VALUES ('globalUpdatedAt',?)",
@@ -660,6 +693,9 @@ export async function synchronize(actorId: number | null = null) {
       const missingThresholds = dataset()
         .levels.filter(
           (l) =>
+            !l.deletedAt &&
+            !l.equivalentToId &&
+            !l.listExcluded &&
             l.globalRank &&
             l.globalRank <= 150 &&
             (!l.listPercent || !l.endPercent),

@@ -86,7 +86,9 @@ describe("Причины перестановок уровней", () => {
         )
         .run(),
     );
-    expect(publicEvents("level")).toHaveLength(1);
+    expect(publicEvents("level").map((event) => event.entityId)).toEqual([
+      200, 75, 150,
+    ]);
     expect(
       one<{ note: string }>("SELECT note FROM levelHistory WHERE levelId=75")
         ?.note,
@@ -99,7 +101,7 @@ describe("Причины перестановок уровней", () => {
         ?.note,
     ).toBe("New level поставлен выше этого уровня");
     expect(publicEvents("level")[0]?.title).toBe(
-      "New level поставлен в топ на 13 место выше Level 13 и ниже Level 12, Level 75 вылетает в Extended list, Level 150 вылетает в Legacy list",
+      "New level поставлен в топ на 13 место выше Level 13 и ниже Level 12",
     );
     expect(publicEvents("level")[0]?.title).not.toMatch(/[«»"]/);
   });
@@ -112,7 +114,7 @@ describe("Причины перестановок уровней", () => {
         .run(),
     );
     expect(publicEvents("level")[0]?.title).toBe(
-      "Silent Club поставлен в топ на 93 место выше Level 93 и ниже Level 92, Level 150 вылетает в Legacy list",
+      "Silent Club поставлен в топ на 93 место выше Level 93 и ниже Level 92",
     );
     expect(
       one<any>(
@@ -132,8 +134,11 @@ describe("Причины перестановок уровней", () => {
     );
     const title = publicEvents("level")[0]?.title;
     expect(title).toMatch(/^Level 75 вылетает в Extended list/);
-    expect(title).toMatch(/Level 76 вернулся в Main list$/);
-    expect(title?.match(/Level 76 вернулся/g)).toHaveLength(1);
+    expect(
+      publicEvents("level")
+        .map((e) => e.title)
+        .slice(1),
+    ).toEqual(["Level 76 вернулся в Main list"]);
   });
   it("восстанавливает причину старого вылета в Legacy вместо общего Подвинут", () => {
     const movements = [
@@ -173,19 +178,19 @@ describe("Причины перестановок уровней", () => {
     expect(
       one<{ note: string }>("SELECT note FROM levelHistory WHERE levelId=50")
         ?.note,
-    ).toBe("Level 13 поставили ниже этого уровня");
+    ).toBe("Level 13 опустился ниже этого уровня");
     expect(publicEvents("level")[0]?.title).not.toContain(
       "Level 50» был повышен",
     );
   });
-  it("75 → 13 объясняет, какой уровень поставили выше остальных", () => {
+  it("75 → 13 объясняет, какой уровень поднялся выше остальных", () => {
     mutate("Move up", null, () =>
       db().prepare("UPDATE levels SET globalRank=12.5 WHERE id=75").run(),
     );
     expect(
       one<{ note: string }>("SELECT note FROM levelHistory WHERE levelId=50")
         ?.note,
-    ).toBe("Level 75 поставили выше этого уровня");
+    ).toBe("Level 75 поднялся выше этого уровня");
   });
   it("удаление уровня начинается с удаления и объясняет все вызванные им повышения", () => {
     mutate("Remove higher", null, () =>
@@ -196,8 +201,10 @@ describe("Причины перестановок уровней", () => {
         .run(),
     );
     const title = publicEvents("level")[0]?.title;
-    expect(title).toMatch(/^Level 13 удалён из листа, /);
-    expect(title).toContain("Level 76 вернулся в Main list");
+    expect(title).toBe("Level 13 удалён из листа");
+    expect(publicEvents("level").map((e) => e.title)).toContain(
+      "Level 76 вернулся в Main list",
+    );
     expect(title).not.toMatch(/вернулся в (?:Main|Extended) list на/);
     expect(
       one<{ note: string }>("SELECT note FROM levelHistory WHERE levelId=50")
@@ -243,7 +250,7 @@ describe("Причины перестановок уровней", () => {
     expect(
       one<{ note: string }>("SELECT note FROM levelHistory WHERE levelId=128")
         ?.note,
-    ).toBe("Level 127 поставили ниже этого уровня");
+    ).toBe("Level 127 опустился ниже этого уровня");
     clearHistory();
     mutate("Return", null, () =>
       db().prepare("UPDATE levels SET globalRank=127 WHERE id=127").run(),
@@ -370,8 +377,14 @@ describe("История рейтинга связана с достижения
     expect(publicEvents("player-rating")).toHaveLength(0);
     expect(publicEvents("district-rating")).toHaveLength(0);
     expect(all("SELECT * FROM ratingHistory")).toHaveLength(4);
-    expect(all("SELECT DISTINCT changeId FROM ratingHistory")).toEqual(
-      all("SELECT id AS changeId FROM changes WHERE kind='level' AND public=1"),
+    expect(
+      all(
+        "SELECT DISTINCT changeId FROM ratingHistoryCauses ORDER BY changeId",
+      ),
+    ).toEqual(
+      all(
+        "SELECT id AS changeId FROM changes WHERE kind='level' AND public=1 ORDER BY id",
+      ),
     );
   });
 });

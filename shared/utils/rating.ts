@@ -56,6 +56,7 @@ export function completedLevels(data: DataSet): Level[] {
   const eligible = data.levels.filter(
     (l) =>
       !l.listExcluded &&
+      !l.equivalentToId &&
       !l.deletedAt &&
       withinListBoundary(l, data.levels, boundary) &&
       (l.verifiedLocal || ids.has(l.id)),
@@ -92,7 +93,8 @@ function orderLevels(eligible: Level[]): Level[] {
 
 export type ListTier = "main" | "extended" | "legacy";
 export function listTier(level: Level): ListTier | null {
-  if (level.listExcluded || level.deletedAt) return null;
+  if (level.listExcluded || level.deletedAt || level.equivalentToId)
+    return null;
   if (level.status === "legacy") return "legacy";
   if (
     (level.status === "main" || level.status === "extended") &&
@@ -104,7 +106,8 @@ export function listTier(level: Level): ListTier | null {
 }
 export const isCurrentLevel = (level: Level) =>
   listTier(level) === "main" || listTier(level) === "extended";
-export const hasLevelPage = (level: Level) => listTier(level) !== null;
+export const hasLevelPage = (level: Level) =>
+  listTier(level) !== null || (!!level.equivalentToId && !level.deletedAt);
 
 export function reconcileList(
   data: DataSet,
@@ -126,6 +129,7 @@ export function reconcileList(
     const wasCurrent = level.status === "main" || level.status === "extended";
     const status: Level["status"] =
       level.listExcluded ||
+      level.equivalentToId ||
       level.deletedAt ||
       !(level.verifiedLocal || proofIds.has(level.id))
         ? "catalog"
@@ -183,6 +187,12 @@ export function hypotheticalPosition(
   level: Level,
   completed: Level[],
 ): number | null {
+  if (level.equivalentToId) {
+    const index = completed.findIndex(
+      (item) => item.id === level.equivalentToId,
+    );
+    return index >= 0 && index < EMPTY_POSITION ? index + 1 : null;
+  }
   if (level.listExcluded || level.deletedAt) return null;
   const existing = completed.findIndex((item) => item.id === level.id);
   if (existing >= 0) return existing + 1;
@@ -216,14 +226,12 @@ export function progressPosition(
   return Number.isFinite(result) && result <= EMPTY_POSITION ? result : null;
 }
 
-export function geometricMean(positions: number[]): number {
-  return (
-    positions.reduce((product, position) => product * position, 1) **
-    (1 / positions.length)
-  );
+export function powerMean(positions: number[]): number {
+  const sum = positions.reduce((total, h) => total + 1 / Math.cbrt(h), 0);
+  return (positions.length / sum) ** 3;
 }
 
-export function geometricTop(results: RatedResult[]): Ranking {
+export function topSix(results: RatedResult[]): Ranking {
   const unique = new Map<number, RatedResult>();
   for (const r of results) {
     if (
@@ -251,7 +259,7 @@ export function geometricTop(results: RatedResult[]): Ranking {
     top,
     score: top.every((result) => result.position === EMPTY_POSITION)
       ? EMPTY_POSITION
-      : geometricMean(top.map((result) => result.position)),
+      : powerMean(top.map((result) => result.position)),
   };
 }
 
@@ -263,7 +271,7 @@ export function playerRating(
   if (
     !data.players.some((player) => player.id === playerId && !player.deletedAt)
   )
-    return geometricTop([]);
+    return topSix([]);
   const boundary = listBoundary(data.levels);
   const positions = new Map(
     completed.map((level, index) => [level.id, index + 1]),
@@ -273,6 +281,18 @@ export function playerRating(
   for (const record of data.records.filter((r) => r.playerId === playerId)) {
     const level = levels.get(record.levelId),
       percent = effectivePercent(record);
+    if (level?.equivalentToId && !level.deletedAt) {
+      const position = positions.get(level.equivalentToId);
+      if (percent === 100 && position && position <= EMPTY_POSITION)
+        results.push({
+          levelId: level.id,
+          name: level.name,
+          percent,
+          position,
+          kind: "completion",
+        });
+      continue;
+    }
     if (
       !level ||
       level.listExcluded ||
@@ -302,7 +322,7 @@ export function playerRating(
         kind: percent === 100 ? "completion" : "progress",
       });
   }
-  return geometricTop(results);
+  return topSix(results);
 }
 
 export function districtRating(
@@ -323,7 +343,7 @@ export function districtRating(
   data.extras
     .filter((e) => e.districtId === districtId && !e.deletedAt)
     .forEach((e) => ids.add(e.levelId));
-  return geometricTop(
+  return topSix(
     completed.flatMap((l, i) =>
       ids.has(l.id)
         ? [

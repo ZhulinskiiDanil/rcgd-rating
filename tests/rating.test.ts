@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  geometricTop,
+  topSix,
   progressPosition,
   playerRating,
   districtRating,
@@ -179,15 +179,13 @@ describe("Рейтинг", () => {
     expect(districtRating(d, 1).score).toBeLessThan(150);
   });
   it("пустые результаты дают ровно 150", () =>
-    expect(geometricTop([]).score).toBe(150));
-  it("считает геометрическое среднее шести наименьших позиций, отбрасывая наибольшую", () => {
+    expect(topSix([]).score).toBe(150));
+  it("считает степенное среднее −1/3 шести наименьших позиций, отбрасывая наибольшую", () => {
     const d = data();
     d.records = Array.from({ length: 7 }, (_, i) =>
       record(i + 1, 1, i + 1, 100),
     );
-    expect(playerRating(d, 1).score).toBeCloseTo(
-      (1 * 2 * 3 * 4 * 5 * 6) ** (1 / 6),
-    );
+    expect(playerRating(d, 1).score).toBeCloseTo(2.8094992228070867, 10);
     expect(playerRating(d, 1).top).toHaveLength(6);
     expect(playerRating(d, 1).top.map((result) => result.position)).toEqual([
       1, 2, 3, 4, 5, 6,
@@ -196,7 +194,7 @@ describe("Рейтинг", () => {
   it("дополняет отсутствующие результаты значением 150", () => {
     const d = data();
     d.records = [record(1, 1, 1, 100)];
-    expect(playerRating(d, 1).score).toBeCloseTo((1 * 150 ** 5) ** (1 / 6));
+    expect(playerRating(d, 1).score).toBeCloseTo(29.536087168532106, 10);
   });
   it("даёт 4h на лист-проценте и 2h на эндинге", () => {
     expect(progressPosition(10, 50, 50, 90)).toBeCloseTo(40);
@@ -266,4 +264,24 @@ describe("Рейтинг", () => {
     d.records = [{ ...record(1, 1, 1, 100), active: 0 }];
     expect(playerRating(d, 1).score).toBe(150);
   });
+});
+
+it("private equivalent uses the current target weight and leaves district and list untouched", () => {
+  const d = data();
+  const privateLevel = d.levels[6]!;
+  privateLevel.equivalentToId = 3;
+  d.records = [record(1, 1, 7, 100)];
+  d.levels = reconcileList(d);
+  expect(d.levels[6]).toMatchObject({ status: "catalog", localRank: null });
+  expect(d.levels[7]?.localRank).toBe(7);
+  expect(playerRating(d, 1).top[0]).toMatchObject({
+    levelId: 7,
+    name: "Level 7",
+    position: 3,
+  });
+  expect(districtRating(d, 1).score).toBe(150);
+  d.levels[2]!.globalRank = 0;
+  expect(playerRating(d, 1).top[0]?.position).toBe(1);
+  d.levels[2]!.listExcluded = 1;
+  expect(playerRating(d, 1).score).toBe(150);
 });

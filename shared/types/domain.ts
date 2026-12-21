@@ -39,6 +39,7 @@ export interface Level {
   length: number | null;
   status: "catalog" | "main" | "extended" | "legacy";
   listExcluded: number;
+  equivalentToId?: number | null;
   deletedAt?: string | null;
   manualPosition: number | null;
   gameVersion: string;

@@ -65,5 +65,6 @@ export interface AdminData extends DataSet {
     error: string | null;
   }[];
   news: { id: number; title: string; createdAt: string }[];
+  newsHidden: boolean;
   pendingSync: boolean;
 }

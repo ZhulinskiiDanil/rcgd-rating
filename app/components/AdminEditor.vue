@@ -219,7 +219,7 @@ function cellValue(row: Record<string, unknown>, key: string) {
                   :entity-id="Number(row.id)"
                   :disabled="isBusy"
                   permanent
-                  label="Удалить навсегда"
+                  label="Удалить и запретить импорт"
                   @saved="saved"
                 /><button
                   v-if="restorable && isDeleted(row)"

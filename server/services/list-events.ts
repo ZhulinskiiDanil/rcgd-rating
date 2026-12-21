@@ -66,7 +66,7 @@ function causedBy(
   if (oldAbove === newAbove) return null;
   if (cause.toTier === null) return `${cause.name} удалён с позиции выше`;
   const added = cause.fromRank === null && cause.fromTier !== "legacy";
-  return `${cause.name} ${added ? "поставлен" : "поставили"} ${newAbove ? "выше" : "ниже"} этого уровня`;
+  return `${cause.name} ${added ? "поставлен" : newAbove ? "поднялся" : "опустился"} ${newAbove ? "выше" : "ниже"} этого уровня`;
 }
 
 const storedMovements = z.object({
@@ -319,7 +319,7 @@ export function describeListChanges(before: Level[], after: Level[]) {
   );
   const removed = ordinary.filter((movement) => movement.toTier === null);
   const remaining = ordinary.filter((movement) => !removed.includes(movement));
-  const ordinaryDescriptions = remaining.slice(0, 5).map((movement) => {
+  const ordinaryDescriptions = remaining.map((movement) => {
     if (movement.toRank === null)
       return movement.toTier === "legacy"
         ? legacyDescription(movement)
@@ -335,11 +335,20 @@ export function describeListChanges(before: Level[], after: Level[]) {
   descriptions.unshift(
     ...removed.map((movement) => `${movement.name} удалён из листа`),
   );
-  if (remaining.length > 5)
-    descriptions.push(`и ещё ${remaining.length - 5} изменений порядка`);
+  const subjects = [
+    ...removed,
+    ...(hasNewLevel
+      ? [...remaining, ...transitions]
+      : [...transitions, ...remaining]),
+  ];
   if (!descriptions.length)
     descriptions.push("Обновлён порядок уровней в листе");
+  const events = descriptions.map((title, i) => ({
+    title: withoutHistoryQuotes(title),
+    entityId: subjects[i]?.levelId ?? null,
+  }));
   return {
+    events,
     title: withoutHistoryQuotes(descriptions.join(", ")),
     movements,
     entityId: primary.length === 1 ? primary[0]!.levelId : null,

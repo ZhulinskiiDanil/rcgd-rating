@@ -32,7 +32,7 @@ const { data, error, refresh } = await useFetch<MapData>(
   "/geo/districts.json",
   {
     key: `district-geometry-shoreline-${selectId}`,
-    cache: "no-store",
+    server: false,
     getCachedData: (key, nuxtApp) =>
       nuxtApp.isHydrating ? nuxtApp.payload.data[key] : undefined,
   },
@@ -229,13 +229,16 @@ function keyboard(event: KeyboardEvent) {
     <div v-if="!staticView" class="map-heading">
       <div>
         <h2>На карте</h2>
-        <p>Один город и область. Найди свой район.</p>
+        <p>Выберите район, чтобы увидеть его место и лучшие прохождения.</p>
       </div>
       <span class="map-total"
         >{{ completedDistricts }} районов в текущем рейтинге</span
       >
     </div>
-    <div v-if="error" class="map-error" role="alert">
+    <div v-if="!error && !data" class="map-pending" role="status">
+      Загружаем карту районов…
+    </div>
+    <div v-else-if="error" class="map-error" role="alert">
       <p>Не удалось загрузить границы районов.</p>
       <button v-if="!staticView" type="button" @click="refresh()">
         Попробовать снова
@@ -707,6 +710,14 @@ function keyboard(event: KeyboardEvent) {
     text-decoration: underline;
     text-underline-offset: 3px;
   }
+}
+.map-pending {
+  display: grid;
+  place-items: center;
+  min-height: 320px;
+  color: var(--muted);
+  background: var(--surface);
+  border-radius: 8px;
 }
 .map-error {
   padding: 24px;

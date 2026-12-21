@@ -21,6 +21,8 @@ withDefaults(
         video?: string;
         achievedAt?: string | null;
         isFirstRk?: boolean;
+        isVerifier?: boolean;
+        equivalent?: string;
       }
     >;
     firstRegionLabel?: string;
@@ -38,9 +40,13 @@ const exitDate = (date: string | null) =>
     : "Неизвестно";
 </script>
 <template>
-  <div class="level-list">
+  <div
+    class="level-list"
+    :class="{ 'with-victors': Object.keys(victors).length > 0 }"
+  >
     <div v-if="levels.length" class="list-heading">
       <span>Место</span><span>Уровень</span
+      ><span class="winners-column">Первые прохождения</span
       ><span>{{ legacy ? "Дата выхода" : "Глобал" }}</span>
     </div>
     <div
@@ -72,25 +78,26 @@ const exitDate = (date: string | null) =>
         <span class="thumbnail"><LevelArtwork :level="level" /></span>
         <span class="level-info"
           ><strong>{{ level.name }}</strong
-          ><span>{{ level.creator || "Автор не указан" }}</span
-          ><small
-            v-for="row in (victors[level.id] ?? []).filter(
-              (r) => r.victors.length,
-            )"
-            :key="row.region"
-            class="victor-line"
-            ><span>Первый в {{ row.region === "spb" ? "СПб" : "ЛО" }}</span>
-            {{ row.victors.map((v) => v.name).join(", ") }}</small
-          ><small v-if="first.has(level.id) && firstRegionLabel">{{
+          ><span>{{ level.creator || "Автор не указан" }}</span>
+          <small v-if="results[level.id]?.equivalent"
+            >Приравнен к {{ results[level.id]?.equivalent }}</small
+          >
+          <small v-if="results[level.id]?.isVerifier" class="verified-name"
+            ><AppIcon name="check" :size="15" /> Верифер</small
+          >
+          <small v-if="results[level.id]?.isFirstRk">Первый в РК</small>
+          <small v-else-if="first.has(level.id) && firstRegionLabel">{{
             firstRegionLabel
           }}</small
-          ><small v-if="results[level.id]?.isFirstRk">Первый РК виктор</small
           ><time
             v-if="results[level.id]?.achievedAt"
             :datetime="results[level.id]!.achievedAt!"
             >{{ formatCompletionDate(results[level.id]!.achievedAt!) }}</time
           ></span
         >
+        <span class="winners-column">
+          <VictorLines v-if="victors[level.id]" :rows="victors[level.id]!" />
+        </span>
         <span class="level-numbers"
           ><span v-if="results[level.id]" class="result-percent"
             >{{ formatPosition(results[level.id]!.percent) }}%</span
@@ -390,6 +397,159 @@ const exitDate = (date: string | null) =>
   }
   .mobile-global-label {
     display: inline;
+  }
+}
+</style>
+<style scoped lang="scss">
+.level-list {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.list-heading {
+  background: transparent;
+  padding: 12px 16px 14px;
+  grid-template-columns: 78px 1fr 132px;
+  font-size: 13px;
+}
+.level-row {
+  padding: 16px;
+  grid-template-columns: 58px 150px minmax(0, 1fr) auto 15px;
+  min-height: 110px;
+}
+.level-row .global-rank {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font-size: 14px;
+}
+.level-row .rank {
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.level-row.top-rank .rank {
+  color: var(--warm);
+}
+.level-info strong {
+  font-size: 21px;
+  letter-spacing: -0.025em;
+}
+.level-info > span {
+  font-size: 14px;
+}
+.thumbnail {
+  border-radius: 6px;
+}
+.winners-column {
+  display: none;
+}
+.with-victors .winners-column {
+  display: grid;
+  gap: 5px;
+}
+.with-victors .list-heading {
+  grid-template-columns: 78px minmax(0, 1fr) 30% 132px;
+}
+.with-victors .level-row {
+  grid-template-columns: 58px 150px minmax(0, 1fr) 30% minmax(78px, auto) 15px;
+}
+.winners-column :deep(.victor-line) {
+  font-size: 14px;
+}
+.level-entry:last-of-type {
+  border-bottom: 1px solid var(--line);
+}
+@media (max-width: 1050px) {
+  .level-list .level-row {
+    grid-template-columns: 52px 115px minmax(0, 1fr) auto;
+    gap: 5px 16px;
+    padding: 14px 8px;
+    min-height: 94px;
+  }
+  .level-list .list-heading {
+    grid-template-columns: 68px 1fr 85px;
+    padding-inline: 8px;
+  }
+  .list-heading .winners-column,
+  .row-chevron {
+    display: none;
+  }
+  .level-row .rank,
+  .thumbnail,
+  .level-numbers {
+    grid-row: 1/3;
+  }
+  .level-numbers {
+    grid-column: 4;
+  }
+  .winners-column {
+    grid-column: 3;
+    grid-row: 2;
+  }
+  .winners-column:empty {
+    display: none;
+  }
+  .level-info strong {
+    font-size: 18px;
+  }
+  .with-victors .level-info {
+    align-self: end;
+  }
+  .winners-column :deep(.victor-line) {
+    font-size: 13px;
+  }
+}
+@media (max-width: 600px) {
+  .level-list .list-heading {
+    display: none;
+  }
+  .level-list .level-row {
+    padding: 14px 4px;
+    grid-template-columns: 38px minmax(74px, 26%) minmax(0, 1fr);
+    gap: 7px 10px;
+    align-items: center;
+  }
+  .level-row .rank {
+    font-size: 16px;
+    grid-row: 1;
+    align-self: center;
+  }
+  .thumbnail {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .level-row .level-info {
+    grid-row: 1;
+    grid-column: 3;
+    align-self: center;
+  }
+  .level-info strong {
+    font-size: 16px;
+  }
+  .level-info > span,
+  .level-row .global-rank {
+    font-size: 12px;
+  }
+  .level-row .level-numbers {
+    grid-column: 2;
+    grid-row: 2;
+    justify-content: start;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .winners-column :deep(.victor-line) {
+    font-size: 12px;
+    display: block;
+  }
+  .winners-column :deep(b) {
+    margin-left: 4px;
+  }
+  .winners-column :deep(svg) {
+    height: 13px;
+    vertical-align: middle;
+  }
+  .level-row .result-percent {
+    font-size: 13px;
   }
 }
 </style>

@@ -107,7 +107,7 @@ describe("automatic regional first victors", () => {
     refreshRegionalVictorFlags(db());
     expect([get(1).isFirstSpb, get(2).isFirstSpb]).toEqual([1, 1]);
   });
-  it("excludes verifiers by default and preserves an explicit first-victor exception", async () => {
+  it("keeps both verifier and first ordinary victor, even with an older override", async () => {
     record(1, 1, "2026-01-01");
     record(2, 2, "2026-02-01");
     await editRecord({
@@ -124,7 +124,7 @@ describe("automatic regional first victors", () => {
     expect(get(1)).toMatchObject({
       isVerifier: 1,
       firstVictorOverride: 0,
-      isFirstSpb: 0,
+      isFirstSpb: 1,
     });
     expect(get(2).isFirstSpb).toBe(1);
     await editRecord({
@@ -144,7 +144,7 @@ describe("automatic regional first victors", () => {
       firstVictorOverride: 1,
       isFirstSpb: 1,
     });
-    expect(get(2).isFirstSpb).toBe(0);
+    expect(get(2).isFirstSpb).toBe(1);
     refreshRegionalVictorFlags(db());
     expect(get(1).isFirstSpb).toBe(1);
   });
@@ -174,7 +174,7 @@ describe("record cleanup and permanent deletion", () => {
       missing: 0,
       isFirstSpb: 1,
     });
-    expect(get(1)).toMatchObject({ isVerifier: 1, isFirstSpb: 0 });
+    expect(get(1)).toMatchObject({ isVerifier: 1, isFirstSpb: 1 });
     expect(
       one("SELECT video,showcaseVideo,previewImage FROM levels WHERE id=3"),
     ).toEqual({

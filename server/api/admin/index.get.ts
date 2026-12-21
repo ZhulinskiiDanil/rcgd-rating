@@ -60,6 +60,9 @@ export default defineEventHandler(async (event) => {
           ...(newsId ? [newsId] : []),
         )
       : [],
+    newsHidden: !!one(
+      "SELECT 1 FROM settings WHERE key='newsHidden' AND value='1'",
+    ),
     pendingSync: !!one(
       "SELECT key FROM settings WHERE key='syncLock' AND CAST(value AS INTEGER)>?",
       Date.now(),

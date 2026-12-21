@@ -87,17 +87,10 @@ function initialize() {
   error.value = "";
 }
 watch(() => [props.resource, props.row?.id], initialize, { immediate: true });
-function recordFlagChanged(field: Field) {
-  if (props.resource === "records" && field.key === "isVerifier") {
-    form.value.isFirstSpb = false;
-    form.value.isFirstLo = false;
-  }
-}
 function isAutomaticFirst(field: Field) {
   return (
     props.resource === "records" &&
-    ["isFirstSpb", "isFirstLo"].includes(field.key) &&
-    !form.value.isVerifier
+    ["isFirstSpb", "isFirstLo"].includes(field.key)
   );
 }
 watch(isBusy, (value) => emit("busy", value), {
@@ -303,7 +296,6 @@ onMounted(() => {
               v-model="form[f.key]"
               type="checkbox"
               :disabled="busy || isAutomaticFirst(f)"
-              @change="recordFlagChanged(f)"
             /><span>{{ f.label }}</span></label
           ></template
         >
@@ -428,7 +420,7 @@ onMounted(() => {
       :entity-id="Number(row.id)"
       :disabled="isBusy"
       permanent
-      label="Удалить навсегда"
+      label="Удалить и запретить импорт"
       @saved="emit('saved')"
     />
     <div class="form-actions">

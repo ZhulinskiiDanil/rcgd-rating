@@ -4,7 +4,7 @@ const user = computed(() => session.value?.user);
 const route = useRoute(),
   menuOpen = ref(false);
 const preference = useCookie<"light" | "dark">("spb-theme", {
-  default: () => "light",
+  default: () => "dark",
   sameSite: "lax",
   maxAge: 31536000,
 });
@@ -23,20 +23,28 @@ useHead(() => ({
   meta: [
     {
       name: "theme-color",
-      content: theme.value === "dark" ? "#081329" : "#f3f7fe",
+      content: theme.value === "dark" ? "#0b141f" : "#f1f4f6",
     },
   ],
 }));
-const navigation = [
+const { data: visibility, refresh: refreshVisibility } = await useFetch(
+  "/api/visibility",
+  { key: "visibility" },
+);
+watch(
+  () => route.path,
+  () => refreshVisibility(),
+);
+const navigation = computed(() => [
   { to: "/demonlist", text: "Демонлист" },
   { to: "/players", text: "Игроки" },
   { to: "/districts", text: "Районы" },
   { to: "/changelog", text: "История" },
   { to: "/rules", text: "Правила" },
-  { to: "/forecast", text: "Будущий рейтинг" },
+  { to: "/forecast", text: "Прогноз" },
   { to: "/administration", text: "Администрация" },
-  { to: "/news", text: "Новости" },
-];
+  ...(!visibility.value?.newsHidden ? [{ to: "/news", text: "Новости" }] : []),
+]);
 const active = (path: string) =>
   path === "/demonlist"
     ? route.path === "/demonlist" || route.path.startsWith("/levels/")
@@ -56,10 +64,7 @@ const active = (path: string) =>
             alt=""
             aria-hidden="true"
           />
-          <span
-            ><strong>СПб Demonlist</strong
-            ><small>Санкт-Петербург и область</small></span
-          >
+          <span><strong>СПб Demonlist</strong></span>
         </NuxtLink>
         <nav
           id="site-navigation"
@@ -123,7 +128,7 @@ const active = (path: string) =>
     <ClientOnly><EntityEditorDialog /></ClientOnly>
     <footer>
       <div class="footer-brand">
-        СПб Demonlist<span>Сложнейшие уровни. Достижения нашего города.</span>
+        СПб Demonlist<span>Санкт-Петербург и Ленинградская область</span>
       </div>
       <div class="footer-links">
         <NuxtLink to="/administration">Администрация</NuxtLink
@@ -170,52 +175,51 @@ const active = (path: string) =>
   src: url("/fonts/unbounded-600.ttf") format("truetype");
 }
 :global(:root) {
-  --bg: #f3f7fe;
+  --bg: #f4f6f7;
   --surface: #fff;
-  --surface-raised: #ebf1fc;
-  --text: #0a1d55;
-  --muted: #586b8f;
-  --accent: #204dcc;
-  --accent-soft: #e5edff;
+  --surface-raised: #ebeff3;
+  --text: #122536;
+  --muted: #516577;
+  --accent: #175f88;
+  --accent-soft: #deedf5;
   --on-accent: #fff;
-  --warm: #95632e;
-  --warm-soft: #faf0df;
-  --line: #dce5f1;
-  --radius: 18px;
-  --success: #21745c;
-  --danger: #b33c4a;
-  --danger-soft: #ffedf0;
-  --shadow: 0 12px 34px #1b408c08;
+  --warm: #89500f;
+  --warm-soft: #f9ecd4;
+  --line: #d6dfe5;
+  --radius: 10px;
+  --success: #067354;
+  --danger: #a73244;
+  --danger-soft: #ffe9ed;
+  --shadow: none;
   --art-text: #fff;
-  --art-bg: #102855;
-  --silver: #527397;
-  --bronze: #9f6547;
-  --hero-opacity: 0.75;
+  --art-bg: #14283c;
+  --silver: #456583;
+  --bronze: #945339;
+  --hero-opacity: 0.8;
   --hero-filter: none;
   color-scheme: light;
   background: var(--bg);
   scroll-behavior: smooth;
 }
 :global(html[data-theme="dark"]) {
-  --bg: #081329;
-  --surface: #101f3c;
-  --surface-raised: #162a4b;
-  --text: #ecf3ff;
-  --muted: #a4b5d2;
-  --accent: #93b9ff;
-  --accent-soft: #203965;
-  --on-accent: #091831;
-  --warm: #eac181;
-  --warm-soft: #392e28;
-  --line: #2a3c5c;
-  --success: #78d5b5;
-  --danger: #ffb0b8;
-  --danger-soft: #422735;
-  --shadow: 0 12px 34px #00000018;
-  --silver: #b6d5e9;
-  --bronze: #e2ac91;
-  --hero-opacity: 0.65;
-  --hero-filter: brightness(0.52) saturate(0.75);
+  --bg: #0b141f;
+  --surface: #111f2e;
+  --surface-raised: #192c3e;
+  --text: #f2f6fa;
+  --muted: #a3b6c8;
+  --accent: #9dcced;
+  --accent-soft: #203c54;
+  --on-accent: #0c1a28;
+  --warm: #f2c487;
+  --warm-soft: #3c3125;
+  --line: #26394b;
+  --success: #6ee0ae;
+  --danger: #ff9ba7;
+  --danger-soft: #48212c;
+  --silver: #bdcfe0;
+  --bronze: #daa37e;
+  --hero-opacity: 0.7;
+  --hero-filter: brightness(0.5);
   color-scheme: dark;
 }
 :global(.entity-id) {
@@ -234,7 +238,7 @@ const active = (path: string) =>
   color: var(--text);
   background: var(--bg);
   font:
-    16px/1.6 "Golos Text",
+    16px/1.52 "Golos Text",
     sans-serif;
   font-variant-numeric: tabular-nums;
 }
@@ -256,7 +260,7 @@ const active = (path: string) =>
   gap: 9px;
   cursor: pointer;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 7px;
   background: var(--surface-raised);
   color: var(--text);
   padding: 12px 18px;
@@ -282,7 +286,7 @@ const active = (path: string) =>
   width: 100%;
   padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 7px;
   background: var(--surface);
   color: var(--text);
 }
@@ -310,15 +314,16 @@ const active = (path: string) =>
 }
 :where(.app) :deep(:where(h1)) {
   font-family: "Golos Text", sans-serif;
-  font-size: clamp(30px, 4vw, 52px);
-  font-weight: 700;
-  letter-spacing: -0.045em;
+  font-size: clamp(32px, 3.65vw, 48px);
+  font-weight: 600;
+  letter-spacing: -0.04em;
   line-height: 1.1;
   margin-bottom: 18px;
   overflow-wrap: anywhere;
 }
 :where(.app) :deep(:where(h2)) {
   font-size: 24px;
+  letter-spacing: -0.025em;
   line-height: 1.3;
   font-weight: 600;
   margin-bottom: 20px;
@@ -366,15 +371,15 @@ const active = (path: string) =>
   font-size: 14px;
 }
 :where(.app) :deep(:where(th)) {
-  font-size: 12px;
-  font-weight: 400;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--muted);
   background: var(--surface-raised);
   white-space: nowrap;
-  padding: 16px 20px;
+  padding: 13px 18px;
 }
 :where(.app) :deep(:where(td)) {
-  padding: 19px 20px;
+  padding: 16px 18px;
   border-top: 1px solid var(--line);
 }
 :where(.app) :deep(:where(tbody tr:hover)) {
@@ -387,7 +392,7 @@ const active = (path: string) =>
   color: var(--danger);
   background: var(--danger-soft);
   padding: 13px 16px;
-  border-radius: 9px;
+  border-radius: 7px;
 }
 :where(.app) :deep(:where(.empty-state)) {
   padding: 48px 24px;
@@ -418,13 +423,13 @@ const active = (path: string) =>
   background: var(--surface);
 }
 .header-inner {
-  max-width: 1540px;
-  min-height: 104px;
+  max-width: 1392px;
+  min-height: 80px;
   margin: auto;
-  padding: 20px 40px;
+  padding: 12px clamp(24px, 4vw, 56px);
   display: flex;
   align-items: center;
-  gap: 36px;
+  gap: 24px;
 }
 .brand {
   display: flex;
@@ -434,8 +439,8 @@ const active = (path: string) =>
 }
 .brand-logo {
   display: block;
-  width: 64px;
-  height: 64px;
+  width: 48px;
+  height: 48px;
   flex-shrink: 0;
   object-fit: contain;
 }
@@ -446,7 +451,7 @@ const active = (path: string) =>
 .brand strong {
   font-size: 20px;
   font-weight: 700;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.04em;
   white-space: nowrap;
 }
 .brand small {
@@ -461,9 +466,10 @@ nav {
   flex: 1;
 }
 nav a {
-  padding: 10px 13px;
-  border-radius: 10px;
-  font-size: 14px;
+  padding: 10px clamp(6px, 0.65vw, 11px);
+  border-radius: 7px;
+  font-size: 15px;
+  color: var(--muted);
   white-space: nowrap;
 }
 nav a.selected {
@@ -489,9 +495,10 @@ nav a.selected {
   gap: 9px;
   min-width: 93px;
   padding: 10px 20px;
-  border-radius: 10px;
-  background: var(--text);
-  color: var(--bg);
+  border-radius: 7px;
+  background: var(--surface-raised);
+  color: var(--text);
+  border: 1px solid var(--line);
   font-size: 14px;
   max-width: 170px;
 }
@@ -521,17 +528,17 @@ nav a.selected {
 }
 main {
   min-height: calc(100vh - 230px);
-  max-width: 1460px;
+  max-width: 1392px;
   margin: auto;
-  padding: 50px 40px 72px;
+  padding: 32px clamp(24px, 4vw, 56px) 68px;
 }
 main:focus {
   outline: none;
 }
 footer {
-  max-width: 1460px;
+  max-width: 1392px;
   margin: auto;
-  padding: 28px 40px 36px;
+  padding: 28px clamp(24px, 4vw, 56px) 36px;
   border-top: 1px solid var(--line);
   display: flex;
   justify-content: space-between;
@@ -556,65 +563,35 @@ footer {
   align-items: center;
   flex-wrap: wrap;
 }
-@media (max-width: 1250px) {
+
+@media (min-width: 1101px) and (max-width: 1300px) {
   .header-inner {
-    gap: 20px;
-    padding-inline: 28px;
-  }
-  .brand-logo {
-    width: 56px;
-    height: 56px;
-  }
-  .brand strong {
-    font-size: 18px;
-  }
-  nav a {
-    padding: 9px 10px;
-    font-size: 13px;
+    gap: 14px;
+    padding-inline: 24px;
   }
   .header-actions {
-    gap: 8px;
-  }
-}
-@media (max-width: 1050px) {
-  .header-inner {
-    min-height: 88px;
-  }
-  .brand small {
-    display: none;
+    gap: 6px;
   }
   .brand-logo {
-    width: 48px;
-    height: 48px;
-  }
-  .brand {
-    gap: 8px;
+    width: 39px;
+    height: 39px;
   }
   .brand strong {
-    font-size: 16px;
-  }
-  nav {
-    gap: 0;
+    font-size: 17px;
   }
   nav a {
-    padding: 9px 8px;
-    font-size: 12px;
+    padding: 9px 6px;
+    font-size: 14px;
   }
   .account-link {
-    min-width: 75px;
     padding: 9px 13px;
-  }
-  .header-inner {
-    gap: 12px;
-  }
-  main {
-    padding: 36px 28px 56px;
-  }
-  footer {
-    padding-inline: 28px;
+    min-width: 70px;
   }
 }
-@media (max-width: 1300px) {
+@media (max-width: 1100px) {
+  .header-inner {
+    justify-content: space-between;
+  }
   .site-header {
     position: sticky;
     top: 0;
@@ -667,10 +644,11 @@ footer {
   }
   nav a {
     font-size: 15px;
-    padding: 13px;
+    padding: 13px 8px;
+    white-space: normal;
   }
   main {
-    padding: 30px 20px 48px;
+    padding: 22px clamp(16px, 3vw, 32px) 48px;
   }
   .footer-links {
     gap: 18px;
@@ -729,6 +707,43 @@ footer {
   }
   .account-link.is-signed-in > span {
     display: none;
+  }
+}
+@media (max-width: 600px) {
+  .header-inner {
+    min-height: 66px;
+    padding: 10px 16px;
+    gap: 6px;
+  }
+  .header-inner .brand-logo {
+    width: 37px;
+    height: 37px;
+  }
+  .header-inner .brand {
+    gap: 7px;
+  }
+  .brand strong {
+    font-size: 16px;
+  }
+  main {
+    padding-top: 16px;
+  }
+}
+@media (max-width: 360px) {
+  .header-inner {
+    padding-inline: 12px;
+    gap: 4px;
+  }
+  .header-inner .brand-logo {
+    width: 32px;
+    height: 32px;
+  }
+  .header-inner .brand strong {
+    font-size: 14px;
+  }
+  .header-actions .account-link {
+    min-width: 0;
+    padding: 8px 10px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

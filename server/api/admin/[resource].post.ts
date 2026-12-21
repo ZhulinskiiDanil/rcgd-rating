@@ -53,6 +53,7 @@ const schemas = {
     id: id.optional(),
     name: text.min(1).max(100),
     verifiedLocal: z.boolean(),
+    equivalentToId: id.nullable().optional(),
     thresholdName: text.nullable().default(null),
     gdlId: optionalId.optional(),
     globalRank: id.nullable().optional(),
@@ -221,6 +222,25 @@ export default defineEventHandler(async (event) => {
       }
       if (resource === "levels") {
         const level = schemas.levels.parse(value);
+        if (
+          level.equivalentToId &&
+          level.equivalentToId !== before?.equivalentToId
+        ) {
+          if (
+            level.equivalentToId === level.id ||
+            !one(
+              "SELECT id FROM levels WHERE id=? AND equivalentToId IS NULL AND deletedAt IS NULL AND listExcluded=0 AND localRank BETWEEN 1 AND 150 AND status IN ('main','extended')",
+              level.equivalentToId,
+            ) ||
+            (level.id &&
+              one("SELECT id FROM levels WHERE equivalentToId=?", level.id))
+          )
+            throw createError({
+              statusCode: 400,
+              message:
+                "Выберите другой уровень из действующего топа-150. Цепочки приравнивания запрещены.",
+            });
+        }
         if (level.exitedAt != null && before?.status !== "legacy")
           throw createError({
             statusCode: 400,
@@ -309,7 +329,10 @@ export default defineEventHandler(async (event) => {
         fields.isFirstSpb = Number(region === "spb" && override);
         fields.isFirstLo = Number(region === "lo" && override);
         if (
-          (fields.isFirstSpb || fields.isFirstLo || fields.isVerifier) &&
+          (fields.isFirstSpb ||
+            fields.isFirstLo ||
+            fields.isVerifier ||
+            fields.isFirstRk) &&
           Math.max(
             preparedRecord!.manualPercent ?? 0,
             preparedRecord!.importedPercent ?? 0,

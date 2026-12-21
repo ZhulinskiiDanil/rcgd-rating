@@ -1,8 +1,12 @@
+import { permissionLabels, type Permission } from "../../shared/types/domain";
+import { actionInfo, type Patch } from "./admin-undo";
 import type Database from "better-sqlite3";
 import { z } from "zod";
 import { createError } from "h3";
 
 const kinds = [
+  "news-visibility",
+  "admin-undo",
   "account",
   "password-recovery",
   "admin-edit",
@@ -28,6 +32,21 @@ const querySchema = z.object({
   search: z.string().trim().max(200).default(""),
 });
 const fieldLabels: Record<string, string> = {
+  equivalentToId: "Приравнен к уровню",
+  importedPercent: "Импортированный процент",
+  importedVideo: "Видео из глобала",
+  importedId: "ID импорта",
+  sourceVideo: "Видео для даты",
+  status: "Раздел",
+  localRank: "Место в СПб",
+  enteredAt: "Дата входа",
+  exitReason: "Причина выхода",
+  lastMainRank: "Последнее место",
+  url: "Изображение",
+  value: "Значение",
+  firstVictorOverride: "Отметка первенства",
+  reason: "Причина",
+  entityId: "Объект",
   login: "Логин",
   nickname: "Ник",
   name: "Название",
@@ -46,8 +65,8 @@ const fieldLabels: Record<string, string> = {
   transferHeadAdminTo: "Передача управления",
   unlinkDiscord: "Привязка Discord",
   bio: "Описание",
-  hidden: "Видимость в рейтинге",
-  inactive: "Активность игрока",
+  hidden: "Скрыт из рейтинга",
+  inactive: "Неактивный игрок",
   verifiedLocal: "Местная верификация",
   verificationPlayerId: "Верифер",
   verificationRegion: "Регион верификации",
@@ -124,7 +143,14 @@ function changedFields(beforeJson: string | null, afterJson: string | null) {
   ];
 }
 
-export function listAdminAudit(connection: Database.Database, query: unknown) {
+export function listAdminAudit(
+  connection: Database.Database,
+  query: unknown,
+  head = false,
+) {
+  const hasAudit = !!connection
+    .prepare("SELECT 1 FROM sqlite_master WHERE name='adminActions'")
+    .get();
   const parsed = querySchema.safeParse(query);
   if (!parsed.success)
     throw createError({
@@ -134,6 +160,8 @@ export function listAdminAudit(connection: Database.Database, query: unknown) {
   const input = parsed.data;
   const base = `c.actorId IS NOT NULL AND c.kind IN (${kinds.map(() => "?").join(",")})`;
   const conditions = [base];
+  if (hasAudit)
+    conditions.push("NOT EXISTS(SELECT 1 FROM auditLinks WHERE changeId=c.id)");
   const params: (string | number)[] = [...kinds];
   if (input.actorId) {
     conditions.push("c.actorId=?");
@@ -177,6 +205,16 @@ export function listAdminAudit(connection: Database.Database, query: unknown) {
   ).map(({ beforeJson, afterJson, ...item }) => ({
     ...item,
     fields: changedFields(beforeJson, afterJson),
+    ...(head && hasAudit
+      ? {
+          action:
+            connection
+              .prepare(
+                "SELECT blocked,undoneAt FROM adminActions WHERE changeId=?",
+              )
+              .get(item.id) ?? null,
+        }
+      : {}),
   }));
   const actors = connection
     .prepare(
@@ -194,5 +232,233 @@ export function listAdminAudit(connection: Database.Database, query: unknown) {
     page,
     actors,
     kinds: presentKinds.map((row) => row.kind),
+  };
+}
+
+const subjects: Record<string, string> = {
+  levels: "Уровень",
+  players: "Игрок",
+  records: "Рекорд",
+  districtExtras: "Достижение района",
+  districts: "Район",
+  accounts: "Аккаунт",
+  changes: "Событие",
+  levelHistory: "История уровня",
+  ratingHistory: "История рейтинга",
+  settings: "Настройка",
+  deletedRecordImports: "Запрет импорта",
+};
+const flags = new Set([
+  "inactive",
+  "isVerifier",
+  "isFirstRk",
+  "isFirstLo",
+  "isFirstSpb",
+  "avatarLocked",
+  "hidden",
+  "verifiedLocal",
+  "active",
+  "disabled",
+  "listExcluded",
+  "headAdmin",
+  "seniorAdmin",
+  "firstVictorOverride",
+]);
+export function auditDetails(connection: Database.Database, id: number) {
+  const entry = connection
+    .prepare(
+      "SELECT kind,entityId,beforeJson,afterJson FROM changes WHERE actorId IS NOT NULL AND id=?",
+    )
+    .get(id) as
+    | {
+        kind: string;
+        entityId: number | null;
+        beforeJson: string | null;
+        afterJson: string | null;
+      }
+    | undefined;
+  if (!entry || !kinds.some((k) => k === entry.kind))
+    throw createError({ statusCode: 404 });
+  const action = actionInfo(connection, id);
+  const old = auditObject(entry.beforeJson),
+    next = auditObject(entry.afterJson);
+  const legacy: Patch = {
+    table: next?.resource ?? "changes",
+    key: { id: entry.entityId },
+    before: old?.event ?? old,
+    after: next?.event ?? next,
+  };
+  const patches: Patch[] = action ? JSON.parse(action.patches) : [legacy];
+  const cache = new Map<string, string>();
+  function value(k: string, v: unknown) {
+    if (v == null || v === "") return "—";
+    if (flags.has(k)) return v ? "Да" : "Нет";
+    if (k === "permissions") {
+      let permissions = v;
+      if (typeof v === "string") {
+        try {
+          permissions = JSON.parse(v);
+        } catch {
+          return "—";
+        }
+      }
+      if (Array.isArray(permissions))
+        return (
+          permissions
+            .map((p: Permission) => permissionLabels[p] ?? p)
+            .join(", ") || "Нет прав"
+        );
+    }
+    if (
+      [
+        "status",
+        "fromTier",
+        "toTier",
+        "region",
+        "verificationRegion",
+        "dateSource",
+        "thresholdSource",
+      ].includes(k)
+    ) {
+      const labels: Record<string, string> = {
+        catalog: "Каталог",
+        main: "Main list",
+        extended: "Extended list",
+        legacy: "Legacy list",
+        spb: "Санкт-Петербург",
+        lo: "Ленинградская область",
+        manual: "Вручную",
+        video: "По видео",
+      };
+      if (Object.hasOwn(labels, String(v))) return labels[String(v)]!;
+    }
+    const table = (
+      {
+        levelId: "levels",
+        equivalentToId: "levels",
+        verificationPlayerId: "players",
+        playerId: "players",
+        districtId: "districts",
+        accountId: "accounts",
+      } as Record<string, string>
+    )[k];
+    if (table && typeof v === "number") {
+      const key = table + v;
+      if (!cache.has(key)) {
+        const name = connection
+          .prepare(
+            "SELECT " +
+              (table === "accounts" ? "login" : "name") +
+              " FROM " +
+              table +
+              " WHERE id=?",
+          )
+          .pluck()
+          .get(v);
+        cache.set(key, (name ? name + " · " : "") + "#" + v);
+      }
+      return cache.get(key)!;
+    }
+    return Array.isArray(v) ? v.join(", ") : String(v);
+  }
+  const details = patches.flatMap(({ key, table, before, after }) => {
+    if (table === "ratingHistoryCauses") return [];
+    const fields = [
+      ...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})]),
+    ].filter(
+      (k) => Object.hasOwn(fieldLabels, k) && before?.[k] !== after?.[k],
+    );
+    const changes = fields
+      .map((k) => ({
+        label: fieldLabels[k]!,
+        before: value(k, before?.[k]),
+        after: value(k, after?.[k]),
+      }))
+      .filter((field) => field.before !== field.after);
+    if (!action && !changes.length) {
+      for (const field of changedFields(entry.beforeJson, entry.afterJson))
+        changes.push({ label: field, before: "Нет данных", after: "Изменено" });
+    }
+    const subject = subjects[table] ?? "Запись";
+    const ref = (
+      {
+        levels: "levelId",
+        players: "playerId",
+        districts: "districtId",
+        accounts: "accountId",
+      } as Record<string, string>
+    )[table];
+    let name = ref
+      ? value(ref, key.id)
+      : key.id
+        ? "#" + key.id
+        : String(key.key ?? "");
+    const record =
+      table === "records" && key.id
+        ? (connection
+            .prepare("SELECT playerId,levelId FROM records WHERE id=?")
+            .get(key.id) as { playerId: number; levelId: number } | undefined)
+        : undefined;
+    if (record)
+      name +=
+        " · " +
+        value("playerId", record.playerId) +
+        " / " +
+        value("levelId", record.levelId);
+    if (!record && table === "records" && before?.playerId && before?.levelId)
+      name +=
+        " · " +
+        value("playerId", before.playerId) +
+        " / " +
+        value("levelId", before.levelId);
+    if (table === "settings" && typeof key.key === "string") {
+      const labels: Record<string, string> = {
+        coreUpdatedAt: "Обновление Coreboard",
+        globalUpdatedAt: "Обновление Global Demonlist",
+        videoDatesUpdatedAt: "Обновление дат видео",
+        mikaGlobalCutoff: "Позиция Mika",
+      };
+      name = labels[key.key] ?? name;
+    }
+    if (key.key === "newsHidden") {
+      name = "Видимость новостей";
+      changes.splice(0, changes.length, {
+        label: "Новости",
+        before: before?.value === "1" ? "Скрыты" : "Видны",
+        after: after?.value === "1" ? "Скрыты" : "Видны",
+      });
+    }
+    return [
+      {
+        subject: table === "settings" ? name : subject + " " + name,
+        operation: !action
+          ? ""
+          : key.key === "newsHidden"
+            ? "Изменено"
+            : !before
+              ? "Добавлено"
+              : !after
+                ? "Удалено"
+                : "Изменено",
+        changes,
+      },
+    ];
+  });
+  const special: Record<string, string> = {
+    "password-recovery":
+      "Пароли не сохраняются в журнале. При необходимости выдайте новый временный пароль.",
+    "media-upload":
+      "Файл уже загружен. Чтобы убрать его со страницы, отмените изменение соответствующей записи.",
+    "admin-undo": "Отмена уже выполнена.",
+    sync: "Запуск источника не меняет записи. Результат синхронизации отображается отдельно.",
+  };
+  return {
+    details,
+    reason: action?.undoneAt
+      ? "Уже отменено"
+      : action
+        ? action.blocked
+        : (special[entry.kind] ??
+          "Для этой записи не сохранились данные для безопасной отмены."),
   };
 }

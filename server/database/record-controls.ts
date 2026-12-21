@@ -7,6 +7,15 @@ export function refreshRegionalVictorFlags(connection: Database.Database) {
     .prepare("SELECT * FROM records")
     .all() as RecordEntry[];
   const data = {
+    levels: connection
+      .prepare(
+        "SELECT id, verificationPlayerId, verificationRegion FROM levels",
+      )
+      .all() as {
+      id: number;
+      verificationPlayerId: number | null;
+      verificationRegion: "spb" | "lo" | null;
+    }[],
     records: records.map((record) => ({
       ...record,
       isFirstSpb:

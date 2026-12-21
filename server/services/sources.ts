@@ -88,6 +88,7 @@ export async function sourceText(url: string): Promise<string> {
     headers: {
       "User-Agent": "SPB-Demonlist-MVP/1.0",
       Accept: "application/json,text/html,text/csv",
+      ...(url === CORE ? { "Accept-Language": "en" } : {}),
     },
   });
   if (!response.ok)
@@ -201,22 +202,46 @@ export async function fetchRecords(userId: number): Promise<GlobalRecord[]> {
 export function parseCoreboard(html: string): Threshold[] {
   const $ = load(html),
     rows: Threshold[] = [];
-  $('li[id^="level-"]').each((_, el) => {
-    const position = Number($(el).attr("id")?.replace("level-", ""));
-    if (position < 1 || position > 150) return;
-    const match = $(el)
-      .text()
-      .trim()
-      .match(
-        /^(.*?)\s*\(T\s*=\s*(\d+(?:\.\d+)?),\s*t\s*=\s*(\d+(?:\.\d+)?)\)$/,
-      );
-    if (!match)
-      throw new Error(`Не распознаны проценты Coreboard #${position}`);
-    const T = Number(match[2]),
-      t = Number(match[3]);
-    if (!(t > 0 && T > t && T <= 100))
-      throw new Error(`Некорректные проценты Coreboard #${position}`);
-    rows.push({ name: match[1]!.trim(), position, t, T });
+  $('tr[id^="level-"], li[id^="level-"]').each((_, el) => {
+    const row = $(el);
+    const position = Number(row.attr("id")?.match(/^level-(\d+)$/)?.[1]);
+    if (!Number.isInteger(position) || position < 1 || position > 150) return;
+    let name = "",
+      t = NaN,
+      T = NaN;
+    if (row.is("tr")) {
+      const cells = row
+        .children("td")
+        .map((_, cell) => $(cell).text().trim())
+        .get();
+      const headers = row
+        .closest("table")
+        .find("thead th")
+        .map((_, cell) => normalizedName($(cell).text()))
+        .get();
+      const column = (label: string, fallback: number) =>
+        cells[headers.length ? headers.indexOf(label) : fallback] ?? "";
+      const number = (value: string) =>
+        Number(value.replace(/%$/, "").replace(",", "."));
+      if (Number(cells[0]) === position) {
+        name = column("level name", 1);
+        t = number(column("list percent", 2));
+        T = number(column("ending percent", 3));
+      }
+    } else {
+      const match = row
+        .text()
+        .trim()
+        .match(
+          /^(.*?)\s*\(T\s*=\s*(\d+(?:\.\d+)?),\s*t\s*=\s*(\d+(?:\.\d+)?)\)$/,
+        );
+      name = match?.[1]?.trim() ?? "";
+      T = Number(match?.[2]);
+      t = Number(match?.[3]);
+    }
+    if (!name || !(t > 0 && T > t && T <= 100))
+      throw new Error("Некорректные проценты Coreboard #" + position);
+    rows.push({ name, position, t, T });
   });
   if (rows.length !== 150 || new Set(rows.map((r) => r.position)).size !== 150)
     throw new Error(

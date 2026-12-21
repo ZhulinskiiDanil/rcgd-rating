@@ -37,9 +37,9 @@ function regionalMark(record: PublicRecord) {
   const districtId = playerMap.value.get(record.playerId)?.districtId;
   const region = districtId ? districtRegions.value.get(districtId) : null;
   return region === "spb" && record.isFirstSpb
-    ? "Первый СПб виктор"
+    ? "Первый в СПб"
     : region === "lo" && record.isFirstLo
-      ? "Первый ЛО виктор"
+      ? "Первый в ЛО"
       : "";
 }
 </script>
@@ -74,7 +74,12 @@ function regionalMark(record: PublicRecord) {
                   playerMap.get(r.playerId)?.name || "Игрок"
                 }}</NuxtLink>
                 <small
-                  v-if="r.isVerifier && percent(r) === 100"
+                  v-if="
+                    (r.isVerifier ||
+                      levelMap.get(r.levelId)?.verificationPlayerId ===
+                        r.playerId) &&
+                    percent(r) === 100
+                  "
                   class="verifier-mark"
                   ><AppIcon name="check" :size="13" />Верифер</small
                 >
@@ -87,11 +92,9 @@ function regionalMark(record: PublicRecord) {
                 <span v-else class="level-name">{{
                   levelMap.get(r.levelId)?.name || "Уровень"
                 }}</span>
-                <small v-if="r.isFirstRk" class="rk-victor"
-                  >Первый РК виктор</small
-                >
+                <small v-if="r.isFirstRk" class="rk-victor">Первый в РК</small>
                 <small
-                  v-if="!r.isVerifier && regionalMark(r)"
+                  v-if="!r.isFirstRk && regionalMark(r)"
                   class="rk-victor"
                   >{{ regionalMark(r) }}</small
                 >

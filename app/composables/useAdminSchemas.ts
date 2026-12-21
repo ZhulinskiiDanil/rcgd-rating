@@ -144,6 +144,27 @@ export function useAdminSchemas(data: Ref<AdminData | null | undefined>) {
         { key: "length", label: "Длина уровня, секунд", type: "number" },
         { key: "gameVersion", label: "Версия игры", help: "Например: 2.2" },
         {
+          key: "equivalentToId",
+          label: "Приравнять к уровню из топа-150",
+          type: "select",
+          valueType: "number",
+          nullable: true,
+          options: (data.value?.levels ?? [])
+            .filter(
+              (l) =>
+                !!l.localRank ||
+                data.value?.levels.some((item) => item.equivalentToId === l.id),
+            )
+            .sort((a, b) => (a.localRank ?? 151) - (b.localRank ?? 151))
+            .map((l) => ({
+              value: l.id,
+              label:
+                (l.localRank ? "#" + l.localRank : "Вне топа") + " · " + l.name,
+              disabled: !l.localRank,
+            })),
+          help: "Уровень останется только в профилях прошедших его игроков. За 100% начисляется вес выбранного уровня, пока тот в топе. Оставьте поле пустым для обычного уровня.",
+        },
+        {
           key: "listExcluded",
           label: "Исключён из СПб-листа",
           type: "checkbox",
@@ -281,7 +302,7 @@ export function useAdminSchemas(data: Ref<AdminData | null | undefined>) {
           key: "isVerifier",
           label: "Верифер",
           type: "checkbox",
-          help: "Оригинальная верификация уровня. По умолчанию не считается первым региональным виктором; при необходимости включи соответствующую отметку ниже.",
+          help: "Верифер и первый прошедший после него получат отметки первенства в своём регионе.",
         },
         { key: "isFirstRk", label: "Первый РК виктор", type: "checkbox" },
         {
@@ -289,14 +310,14 @@ export function useAdminSchemas(data: Ref<AdminData | null | undefined>) {
           label: "Первый СПб виктор",
           type: "checkbox",
           visibleWhen: { key: "playerId", values: regionPlayers("spb") },
-          help: "Определяется автоматически по самой ранней дате. Для верификатора можно включить вручную.",
+          help: "Определяется автоматически по региону, верификации и дате первого прохождения.",
         },
         {
           key: "isFirstLo",
           label: "Первый ЛО виктор",
           type: "checkbox",
           visibleWhen: { key: "playerId", values: regionPlayers("lo") },
-          help: "Определяется автоматически по самой ранней дате. Для верификатора можно включить вручную.",
+          help: "Определяется автоматически по региону, верификации и дате первого прохождения.",
         },
       ],
       columns: [

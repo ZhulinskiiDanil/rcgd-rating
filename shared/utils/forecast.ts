@@ -86,6 +86,7 @@ export function forecastRating(
     if (
       !level ||
       level.listExcluded ||
+      level.equivalentToId ||
       level.deletedAt ||
       !withinListBoundary(level, data.levels) ||
       level.status === "legacy"

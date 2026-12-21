@@ -48,7 +48,7 @@ describe("Границы листа, удаления и история", () => 
       one<any>("SELECT status,localRank FROM levels WHERE id=151"),
     ).toEqual({ status: "catalog", localRank: null });
   });
-  it("собирает постановку и переходы75/150 в одно событие с подробной историей уровней", () => {
+  it("разделяет постановку и переходы 75/150 на события с подробной историей уровней", () => {
     mutate("New", null, () =>
       db()
         .prepare(
@@ -57,13 +57,15 @@ describe("Границы листа, удаления и история", () => 
         .run(),
     );
     const events = all<any>(
-      "SELECT * FROM changes WHERE public=1 AND kind='level'",
+      "SELECT * FROM changes WHERE public=1 AND kind='level' ORDER BY id",
     );
-    expect(events).toHaveLength(1);
+    expect(events).toHaveLength(3);
     expect(events[0].title).toContain("New hardest поставлен в топ на 1 место");
-    expect(events[0].title).toBe(
-      "New hardest поставлен в топ на 1 место выше Level 1, Level 75 вылетает в Extended list, Level 150 вылетает в Legacy list",
-    );
+    expect(events.map((e) => e.title)).toEqual([
+      "New hardest поставлен в топ на 1 место выше Level 1",
+      "Level 75 вылетает в Extended list",
+      "Level 150 вылетает в Legacy list",
+    ]);
     expect(all("SELECT * FROM levelHistory")).toHaveLength(151);
     expect(
       one<any>("SELECT status,localRank FROM levels WHERE id=150"),
@@ -77,9 +79,10 @@ describe("Границы листа, удаления и история", () => 
       db().prepare("UPDATE levels SET globalRank=149.5 WHERE id=1").run(),
     );
     const events = all<any>(
-      "SELECT title FROM changes WHERE public=1 AND kind='level'",
+      "SELECT title FROM changes WHERE public=1 AND kind='level' ORDER BY id",
     );
-    expect(events).toHaveLength(1);
+    expect(events).toHaveLength(2);
+    expect(events[1].title).toBe("Level 76 вернулся в Main list");
     expect(events[0].title).toContain(
       "Level 1 вылетает в Extended list на 149 место (был на 1 месте)",
     );

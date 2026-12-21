@@ -631,7 +631,7 @@ try {
   for (const [flags, expected] of [
     [
       { isVerifier: true, isFirstSpb: false },
-      { isVerifier: 1, firstVictorOverride: 0, isFirstSpb: 0 },
+      { isVerifier: 1, firstVictorOverride: 0, isFirstSpb: 1 },
     ],
     [
       { isVerifier: true, isFirstSpb: true },
@@ -1295,6 +1295,52 @@ try {
   );
   const seniorAudit = await call("/api/admin/audit", { cookie: seniorCookie });
   assert.equal(seniorAudit.status, 200);
+  assert.equal(
+    (
+      await call("/api/admin/visibility", {
+        cookie: seniorCookie,
+        method: "POST",
+        body: { hidden: true },
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await call("/api/admin/visibility", {
+        cookie: admin,
+        method: "POST",
+        body: { hidden: true },
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await call("/api/news")).status, 404);
+  assert.equal((await call("/news")).status, 404);
+  const hiddenNews = (
+    await call("/api/admin/audit?kind=news-visibility", { cookie: admin })
+  ).value.items[0];
+  const actionUrl = "/api/admin/audit/" + hiddenNews.id;
+  assert.equal((await call(actionUrl, { cookie: seniorCookie })).status, 403);
+  assert.equal(
+    (await call(actionUrl + "/undo", { cookie: seniorCookie, method: "POST" }))
+      .status,
+    403,
+  );
+  assert.equal(
+    (await call(actionUrl, { cookie: admin })).value.details[0].changes[0]
+      .after,
+    "Скрыты",
+  );
+  assert.equal(
+    (await call(actionUrl + "/undo", { cookie: admin, method: "POST" })).status,
+    200,
+  );
+  assert.equal((await call("/api/news")).status, 200);
+  assert.equal(
+    (await call(actionUrl + "/undo", { cookie: admin, method: "POST" })).status,
+    409,
+  );
   assert.ok(seniorAudit.value.items.length > 0);
   assert.ok(
     seniorAudit.value.items.every(

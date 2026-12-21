@@ -158,7 +158,8 @@ useHead({ title: "История изменений · СПб Demonlist" });
       <div v-if="deleting" class="batch-confirm panel" role="alert">
         <p>
           Удалить выбранные события ({{ selected.length }})? Связанные записи
-          истории уровней, игроков и районов будут удалены безвозвратно.
+          истории уровней, игроков и районов будут удалены. Отменить удаление
+          сможет главный администратор в журнале действий.
         </p>
         <button type="button" :disabled="busy" @click="removeSelected">
           {{ busy ? "Удаляем…" : "Удалить события" }}
@@ -306,17 +307,19 @@ useHead({ title: "История изменений · СПб Demonlist" });
   }
 }
 .timeline {
-  max-width: 970px;
+  max-width: 1100px;
 }
 .day-group {
   display: grid;
-  grid-template-columns: 160px minmax(0, 1fr);
+  grid-template-columns: 180px minmax(0, 1fr);
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
   gap: 28px;
   h2 {
     font-family: inherit;
-    font-weight: 500;
-    font-size: 15px;
-    color: var(--muted);
+    font-weight: 600;
+    font-size: 18px;
+    color: var(--text);
     margin: 10px 0 0;
   }
   ol {
@@ -350,8 +353,8 @@ useHead({ title: "История изменений · СПб Demonlist" });
   width: 34px;
   height: 34px;
   border: 1px solid var(--line);
-  border-radius: 10px;
-  color: var(--accent);
+  border-radius: 50%;
+  color: var(--warm);
   background: var(--surface);
   svg {
     width: 16px;

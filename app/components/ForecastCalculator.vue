@@ -41,6 +41,7 @@ const candidates = computed(() =>
     .filter(
       (l) =>
         !l.listExcluded &&
+        !l.equivalentToId &&
         !l.deletedAt &&
         withinListBoundary(l, data.value!.levels, boundary.value) &&
         l.status !== "legacy" &&

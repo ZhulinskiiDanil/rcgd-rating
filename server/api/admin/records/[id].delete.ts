@@ -23,7 +23,9 @@ export default defineEventHandler(async (event) => {
     logChange(
       "record-delete",
       id,
-      permanent ? "Рекорд удалён безвозвратно" : "Рекорд удалён",
+      permanent
+        ? "Рекорд удалён, повторный импорт заблокирован"
+        : "Рекорд удалён",
       record,
       null,
       user.id,

@@ -20,7 +20,7 @@ const visibleRows = computed(() =>
         ><small
           v-if="row.victors.some((victor) => victor.isFirstRk)"
           class="rk-victor"
-          >Первый РК виктор</small
+          >Первый в РК</small
         >
       </div>
       <div class="region-result">
@@ -29,6 +29,9 @@ const visibleRows = computed(() =>
             v-for="victor in row.victors"
             :key="victor.playerId"
             :to="`/players/${victor.playerId}`"
+            :class="{ 'verified-name': victor.isVerifier }"
+            ><template v-if="victor.isVerifier"
+              ><AppIcon name="check" :size="15" /> Верифер </template
             >{{ victor.name }}</NuxtLink
           >
         </div>

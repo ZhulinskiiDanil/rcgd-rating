@@ -1,3 +1,4 @@
+import { withAudit } from "./admin-undo";
 import { createError } from "h3";
 import { z } from "zod";
 import { db, one } from "../database";
@@ -90,78 +91,82 @@ export function editHistory(
       : type === "levels"
         ? "levelHistory"
         : "ratingHistory";
-  return db().transaction(() => {
-    const row = one<Record<string, unknown>>(
-      `SELECT * FROM ${table} WHERE id=? AND deletedAt IS NULL${type === "changes" ? " AND public=1 AND kind IN ('level','player-rating','district-rating')" : ""}`,
-      id,
-    );
-    if (!row)
-      throw createError({ statusCode: 404, message: "Событие не найдено" });
-    if (row.updatedAt !== parsed.data.updatedAt)
-      throw createError({
-        statusCode: 409,
-        message: "Событие уже изменено. Обновите историю и повторите правку.",
-      });
-    const previousTime = row.updatedAt ? Date.parse(String(row.updatedAt)) : 0;
-    const updatedAt = new Date(
-      Math.max(Date.now(), previousTime + 1),
-    ).toISOString();
-    const changes: Record<string, unknown> = remove
-      ? { deletedAt: updatedAt, updatedAt }
-      : { ...parsed.data, updatedAt };
-    if (!remove) {
-      if (typeof changes.title === "string")
-        changes.title = normalizedTitle(String(row.kind), changes.title);
-      if (changes.title === "")
+  return withAudit(db(), actorId, "История", () =>
+    db().transaction(() => {
+      const row = one<Record<string, unknown>>(
+        `SELECT * FROM ${table} WHERE id=? AND deletedAt IS NULL${type === "changes" ? " AND public=1 AND kind IN ('level','player-rating','district-rating')" : ""}`,
+        id,
+      );
+      if (!row)
+        throw createError({ statusCode: 404, message: "Событие не найдено" });
+      if (row.updatedAt !== parsed.data.updatedAt)
         throw createError({
-          statusCode: 400,
-          message: "Введите текст события",
+          statusCode: 409,
+          message: "Событие уже изменено. Обновите историю и повторите правку.",
         });
-      if (typeof changes.note === "string") {
-        changes.note = withoutHistoryQuotes(changes.note);
-        if (type === "levels") changes.noteEdited = 1;
-      }
-      if (type === "ratings") {
-        changes.rank = changes.toRank;
-        delete changes.toRank;
-      }
-    }
-    const keys = Object.keys(changes);
-    db()
-      .prepare(
-        `UPDATE ${table} SET ${keys.map((key) => `${key}=?`).join(",")} WHERE id=?`,
-      )
-      .run(...keys.map((key) => changes[key]), id);
-    const removedLevelEvents =
-      remove && type === "changes"
-        ? db().prepare("DELETE FROM levelHistory WHERE changeId=?").run(id)
-            .changes
+      const previousTime = row.updatedAt
+        ? Date.parse(String(row.updatedAt))
         : 0;
-    const removedRatingEvents =
-      remove && type === "changes"
-        ? db()
-            .prepare(
-              "DELETE FROM ratingHistory WHERE changeId=? OR id IN (SELECT historyId FROM ratingHistoryCauses WHERE changeId=?)",
-            )
-            .run(id, id).changes
-        : 0;
-    logChange(
-      remove ? "history-delete" : "history-edit",
-      id,
-      `${remove ? "Удалено" : "Изменено"} событие ${type === "changes" ? "общей истории" : type === "levels" ? "истории уровня" : "истории рейтинга"}`,
-      { type, event: row },
-      {
-        type,
-        event: { ...row, ...changes },
-        ...(remove && type === "changes"
-          ? { removedLevelEvents, removedRatingEvents }
-          : {}),
-      },
-      actorId,
-      false,
-    );
-    return { ok: true, updatedAt };
-  })();
+      const updatedAt = new Date(
+        Math.max(Date.now(), previousTime + 1),
+      ).toISOString();
+      const changes: Record<string, unknown> = remove
+        ? { deletedAt: updatedAt, updatedAt }
+        : { ...parsed.data, updatedAt };
+      if (!remove) {
+        if (typeof changes.title === "string")
+          changes.title = normalizedTitle(String(row.kind), changes.title);
+        if (changes.title === "")
+          throw createError({
+            statusCode: 400,
+            message: "Введите текст события",
+          });
+        if (typeof changes.note === "string") {
+          changes.note = withoutHistoryQuotes(changes.note);
+          if (type === "levels") changes.noteEdited = 1;
+        }
+        if (type === "ratings") {
+          changes.rank = changes.toRank;
+          delete changes.toRank;
+        }
+      }
+      const keys = Object.keys(changes);
+      db()
+        .prepare(
+          `UPDATE ${table} SET ${keys.map((key) => `${key}=?`).join(",")} WHERE id=?`,
+        )
+        .run(...keys.map((key) => changes[key]), id);
+      const removedLevelEvents =
+        remove && type === "changes"
+          ? db().prepare("DELETE FROM levelHistory WHERE changeId=?").run(id)
+              .changes
+          : 0;
+      const removedRatingEvents =
+        remove && type === "changes"
+          ? db()
+              .prepare(
+                "DELETE FROM ratingHistory WHERE changeId=? OR id IN (SELECT historyId FROM ratingHistoryCauses WHERE changeId=?)",
+              )
+              .run(id, id).changes
+          : 0;
+      logChange(
+        remove ? "history-delete" : "history-edit",
+        id,
+        `${remove ? "Удалено" : "Изменено"} событие ${type === "changes" ? "общей истории" : type === "levels" ? "истории уровня" : "истории рейтинга"}`,
+        { type, event: row },
+        {
+          type,
+          event: { ...row, ...changes },
+          ...(remove && type === "changes"
+            ? { removedLevelEvents, removedRatingEvents }
+            : {}),
+        },
+        actorId,
+        false,
+      );
+      return { ok: true, updatedAt };
+    })(),
+  );
 }
 
 function normalizedTitle(kind: string, title: string) {
@@ -204,17 +209,19 @@ export function deleteHistoryBatch(input: unknown, actorId: number) {
       statusCode: 400,
       message: "Выберите от 1 до 100 разных событий",
     });
-  return db().transaction(() => {
-    for (const event of parsed.data.events)
-      editHistory(
-        "changes",
-        event.id,
-        { updatedAt: event.updatedAt },
-        actorId,
-        true,
-      );
-    return { ok: true, removed: parsed.data.events.length };
-  })();
+  return withAudit(db(), actorId, "История", () =>
+    db().transaction(() => {
+      for (const event of parsed.data.events)
+        editHistory(
+          "changes",
+          event.id,
+          { updatedAt: event.updatedAt },
+          actorId,
+          true,
+        );
+      return { ok: true, removed: parsed.data.events.length };
+    })(),
+  );
 }
 
 export function createHistoryEvent(input: unknown, actorId: number) {
@@ -232,49 +239,54 @@ export function createHistoryEvent(input: unknown, actorId: number) {
       statusCode: 400,
       message: "Проверьте тип, текст и дату события",
     });
-  return db().transaction(() => {
-    const { kind, entityId, createdAt } = parsed.data;
-    const table =
-      kind === "level"
-        ? "levels"
-        : kind === "player-rating"
-          ? "players"
-          : "districts";
-    if (
-      entityId !== null &&
-      !db()
-        .prepare(
-          `SELECT id FROM ${table} WHERE id=?${table === "districts" ? "" : " AND deletedAt IS NULL"}`,
-        )
-        .get(entityId)
-    )
-      throw createError({
-        statusCode: 404,
-        message: "Выбранный уровень, игрок или район не найден",
-      });
-    const title = normalizedTitle(kind, parsed.data.title);
-    if (!title)
-      throw createError({ statusCode: 400, message: "Введите текст события" });
-    const id = logChange(
-      kind,
-      entityId,
-      title,
-      null,
-      { manual: true },
-      actorId,
-    );
-    db()
-      .prepare("UPDATE changes SET createdAt=? WHERE id=?")
-      .run(createdAt, id);
-    logChange(
-      "history-create",
-      id,
-      "Добавлено событие общей истории",
-      null,
-      { id, kind, entityId, title, createdAt },
-      actorId,
-      false,
-    );
-    return { ok: true, id };
-  })();
+  return withAudit(db(), actorId, "История", () =>
+    db().transaction(() => {
+      const { kind, entityId, createdAt } = parsed.data;
+      const table =
+        kind === "level"
+          ? "levels"
+          : kind === "player-rating"
+            ? "players"
+            : "districts";
+      if (
+        entityId !== null &&
+        !db()
+          .prepare(
+            `SELECT id FROM ${table} WHERE id=?${table === "districts" ? "" : " AND deletedAt IS NULL"}`,
+          )
+          .get(entityId)
+      )
+        throw createError({
+          statusCode: 404,
+          message: "Выбранный уровень, игрок или район не найден",
+        });
+      const title = normalizedTitle(kind, parsed.data.title);
+      if (!title)
+        throw createError({
+          statusCode: 400,
+          message: "Введите текст события",
+        });
+      const id = logChange(
+        kind,
+        entityId,
+        title,
+        null,
+        { manual: true },
+        actorId,
+      );
+      db()
+        .prepare("UPDATE changes SET createdAt=? WHERE id=?")
+        .run(createdAt, id);
+      logChange(
+        "history-create",
+        id,
+        "Добавлено событие общей истории",
+        null,
+        { id, kind, entityId, title, createdAt },
+        actorId,
+        false,
+      );
+      return { ok: true, id };
+    })(),
+  );
 }

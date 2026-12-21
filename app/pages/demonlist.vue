@@ -128,7 +128,7 @@ const levels = computed(() =>
 useHead({ title: "Демонлист · СПб Demonlist" });
 </script>
 <template>
-  <section>
+  <section class="list-page">
     <header class="page-heading">
       <div>
         <h1>Демонлист</h1>
@@ -139,38 +139,43 @@ useHead({ title: "Демонлист · СПб Demonlist" });
       </div>
       <EntityEditButton resource="levels" label="Добавить уровень" />
     </header>
-    <nav class="list-tabs" aria-label="Разделы демонлиста">
-      <NuxtLink
-        v-for="tab in tabs"
-        :key="tab.key"
-        :to="{
-          path: '/demonlist',
-          query: tab.key === 'main' ? {} : { list: tab.key },
-        }"
-        :class="{ selected: tier === tab.key }"
-        :aria-current="tier === tab.key ? 'page' : undefined"
-        ><strong>{{ tab.label }}</strong
-        ><span v-if="tab.range">{{ tab.range }}</span></NuxtLink
-      >
-    </nav>
-    <div class="filters">
-      <label class="search"
-        >Поиск уровня<input
-          v-model="search"
-          type="search"
-          placeholder="Название уровня" /></label
-      ><label v-if="player"
-        >Мои прохождения<select v-model="completion">
-          <option value="all">Все уровни</option>
-          <option value="completed">Пройденные</option>
-          <option value="remaining">Непройденные</option>
-          <option v-if="hasProgressLevels" value="progress">Прогрессы</option>
-          <option v-if="hasProgressLevels" value="achievements">
-            Пройденные и прогрессы
-          </option>
-          <option v-if="playerRegion" value="first">{{ firstLabel }}</option>
-        </select></label
-      ><span class="muted">{{ levels.length }} уровней</span>
+    <div class="list-controls">
+      <nav class="list-tabs" aria-label="Разделы демонлиста">
+        <NuxtLink
+          v-for="tab in tabs"
+          :key="tab.key"
+          :to="{
+            path: '/demonlist',
+            query: tab.key === 'main' ? {} : { list: tab.key },
+          }"
+          :class="{ selected: tier === tab.key }"
+          :aria-current="tier === tab.key ? 'page' : undefined"
+          ><strong>{{ tab.label }}</strong
+          ><span v-if="tab.range">{{ tab.range }}</span></NuxtLink
+        >
+      </nav>
+      <div class="filters">
+        <label class="search">
+          <AppIcon name="search" :size="18" /><input
+            aria-label="Поиск уровня"
+            v-model="search"
+            type="search"
+            placeholder="Найти уровень" /></label
+        ><label v-if="player"
+          >Мои прохождения<select v-model="completion">
+            <option value="all">Все уровни</option>
+            <option value="completed">Пройденные</option>
+            <option value="remaining">Непройденные</option>
+            <option v-if="hasProgressLevels" value="progress">Прогрессы</option>
+            <option v-if="hasProgressLevels" value="achievements">
+              Пройденные и прогрессы
+            </option>
+            <option v-if="playerRegion" value="first">{{ firstLabel }}</option>
+          </select></label
+        ><span class="muted" aria-live="polite"
+          >Найдено {{ levels.length }}</span
+        >
+      </div>
     </div>
     <p v-if="tier === 'legacy'" class="page-intro">
       Уровни, вылетевшие из местного топа-150 после запуска листа. Новые рекорды
@@ -263,6 +268,79 @@ useHead({ title: "Демонлист · СПб Demonlist" });
     a span {
       font-size: 10px;
     }
+  }
+}
+</style>
+<style scoped lang="scss">
+.list-controls {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.list-tabs {
+  flex: auto;
+  min-width: 0;
+}
+.list-tabs a {
+  gap: 2px;
+  color: var(--muted);
+  padding: 10px 0;
+}
+.list-tabs a strong {
+  font-weight: 600;
+}
+.list-tabs a.selected {
+  border-color: var(--warm);
+  color: var(--text);
+}
+.list-page .filters {
+  margin: 0;
+  gap: 12px;
+  flex: 1 1 370px;
+  align-items: center;
+  font-size: 14px;
+}
+.filters .search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  max-width: none;
+  flex: 1 1 170px;
+  min-width: 120px;
+}
+.search svg {
+  position: absolute;
+  left: 14px;
+  pointer-events: none;
+}
+.search input {
+  padding: 11px 12px 11px 42px;
+  font-size: 16px;
+}
+@media (max-width: 780px) {
+  .list-tabs {
+    flex-basis: 100%;
+  }
+  .list-tabs a {
+    flex: auto;
+  }
+  .list-page .filters {
+    flex: 1 1 100%;
+  }
+}
+@media (max-width: 480px) {
+  .list-tabs {
+    gap: 12px;
+    font-size: 14px;
+  }
+  .list-page .filters {
+    font-size: 13px;
+  }
+  .list-page .page-intro {
+    font-size: 14px;
   }
 }
 </style>

@@ -9,6 +9,7 @@ process.env.DATABASE_PATH = join(
 const { db, one, all } = await import("../server/database/index");
 const {
   applyGlobal,
+  applyThresholds,
   mergeRecords,
   importSheet,
   synchronize,
@@ -270,6 +271,25 @@ describe("Источники и сохранение данных", () => {
     expect(
       one<any>("SELECT listPercent,endPercent FROM levels WHERE gdlId=1"),
     ).toEqual({ listPercent: 50, endPercent: 95 });
+  });
+  it("обновляет Coreboard отдельно от глобала и не затирает проценты при несовпадении имён", () => {
+    applyGlobal(levels, null);
+    db().exec(
+      "UPDATE levels SET listPercent=33,endPercent=89 WHERE gdlId IN (1,2)",
+    );
+    const missing = applyThresholds([
+      { name: "Level 1", position: 1, t: 55, T: 94 },
+      { name: "renamed", position: 2, t: 56, T: 95 },
+    ]);
+    expect(missing).toContain("Level 2");
+    expect(
+      all(
+        "SELECT listPercent,endPercent FROM levels WHERE gdlId IN (1,2) ORDER BY gdlId",
+      ),
+    ).toEqual([
+      { listPercent: 55, endPercent: 94 },
+      { listPercent: 33, endPercent: 89 },
+    ]);
   });
   it("смена глобальной привязки сохраняет результаты, видео, даты и удаления", () => {
     db()
@@ -656,4 +676,31 @@ describe("Источники и сохранение данных", () => {
     expect(await fetchRecords(42)).toHaveLength(50);
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
+});
+
+it("reads the current Classic Board table, outside ranks and alternate table ignored", () => {
+  const html =
+    "<table><thead><tr><th>#</th><th>Level name</th><th>List percent</th><th>Ending percent</th></tr></thead><tbody>" +
+    Array.from(
+      { length: 151 },
+      (_, idx) =>
+        '<tr id="level-' +
+        (idx + 1) +
+        '"><td>' +
+        (idx + 1) +
+        "</td><td><a>Level " +
+        (idx + 1) +
+        "</a></td><td>42,5%</td><td>98</td></tr>",
+    ).join("") +
+    "</tbody></table><table><tr><td>Other</td></tr></table>";
+  const rows = parseCoreboard(html);
+  expect(rows).toHaveLength(150);
+  expect(rows[0]).toEqual({ position: 1, name: "Level 1", t: 42.5, T: 98 });
+  expect(() => parseCoreboard(html.replace("level-9", "level-8"))).toThrow();
+  expect(() => parseCoreboard(html.replace("42,5%", "99"))).toThrow();
+  applyGlobal(levels, rows);
+  applyGlobal(levels, [{ name: "Unmatched", position: 1, t: 10, T: 75 }]);
+  expect(
+    one("SELECT listPercent,endPercent FROM levels WHERE gdlId=1"),
+  ).toEqual({ listPercent: 42.5, endPercent: 98 });
 });

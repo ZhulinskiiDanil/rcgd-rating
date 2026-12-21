@@ -1,5 +1,7 @@
 <script setup lang="ts">
 const { data, error, refresh } = await useFetch("/api/news");
+if (error.value?.statusCode === 404)
+  throw createError({ statusCode: 404, statusMessage: "Not Found" });
 useHead({ title: "Новости · СПб Demonlist" });
 </script>
 <template>

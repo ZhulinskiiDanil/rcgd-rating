@@ -1,4 +1,62 @@
 <script setup lang="ts">
+defineProps<{ head: boolean }>();
+const emit = defineEmits<{ undone: [] }>();
+type Details = {
+  reason: string | null;
+  details: {
+    subject: string;
+    operation: string;
+    changes: { label: string; before: string; after: string }[];
+  }[];
+};
+const dialog = ref<HTMLDialogElement>(),
+  selected = ref<AuditPage["items"][number]>(),
+  detail = ref<Details>(),
+  pending = ref(false),
+  notice = ref(""),
+  confirming = ref(false);
+async function inspect(item: AuditPage["items"][number]) {
+  if (pending.value) return;
+  selected.value = item;
+  detail.value = undefined;
+  notice.value = "";
+  confirming.value = false;
+  pending.value = true;
+  dialog.value?.showModal();
+  try {
+    detail.value = await $fetch<Details>("/api/admin/audit/" + item.id);
+  } catch {
+    notice.value = "Не удалось загрузить подробности.";
+  } finally {
+    pending.value = false;
+  }
+}
+async function undo() {
+  if (!selected.value || pending.value || detail.value?.reason) return;
+  if (!confirming.value) {
+    confirming.value = true;
+    return;
+  }
+  pending.value = true;
+  try {
+    await $fetch("/api/admin/audit/" + selected.value.id + "/undo", {
+      method: "POST",
+    });
+    notice.value = "Действие отменено.";
+    dialog.value?.close();
+    emit("undone");
+    await Promise.all([
+      refresh(),
+      refreshNuxtData(["catalog", "visibility", "account", "/api/news"]),
+    ]);
+  } catch (e: any) {
+    notice.value =
+      e.data?.message || "Не удалось отменить действие. Обновите журнал.";
+  } finally {
+    pending.value = false;
+    confirming.value = false;
+  }
+}
 interface AuditPage {
   items: {
     id: number;
@@ -9,6 +67,7 @@ interface AuditPage {
     entityId: number | null;
     createdAt: string;
     fields: string[];
+    action?: { blocked: string | null; undoneAt: string | null } | null;
   }[];
   total: number;
   page: number;
@@ -33,6 +92,8 @@ const pageCount = computed(() =>
   Math.max(1, Math.ceil((data.value?.total ?? 0) / 50)),
 );
 const kindLabels: Record<string, string> = {
+  "news-visibility": "Видимость новостей",
+  "admin-undo": "Отмена действия",
   "admin-edit": "Изменение данных",
   account: "Настройки аккаунта",
   password: "Изменение пароля",
@@ -69,6 +130,55 @@ function applyFilters() {
 
 <template>
   <section class="admin-audit" aria-label="Лог действий администраторов">
+    <dialog
+      ref="dialog"
+      class="audit-dialog"
+      aria-labelledby="audit-title"
+      @cancel="pending && $event.preventDefault()"
+    >
+      <header>
+        <h2 id="audit-title">{{ selected?.title }}</h2>
+        <button autofocus @click="dialog?.close()" :disabled="pending">
+          Закрыть
+        </button>
+      </header>
+      <p v-if="selected">
+        {{ selected.actorName }} ·
+        {{ dateFormatter.format(new Date(selected.createdAt)) }} МСК · №{{
+          selected.id
+        }}
+      </p>
+      <p v-if="pending" role="status">Загрузка…</p>
+      <div class="audit-scroll">
+        <section v-for="(row, i) in detail?.details" :key="i">
+          <h3>
+            {{ row.subject
+            }}<template v-if="row.operation"> · {{ row.operation }}</template>
+          </h3>
+          <div
+            class="audit-values"
+            v-for="field in row.changes"
+            :key="field.label"
+          >
+            <b>{{ field.label }}</b
+            ><del>{{ field.before }}</del
+            ><span aria-hidden="true">→</span><ins>{{ field.after }}</ins>
+          </div>
+        </section>
+      </div>
+      <p v-if="notice" role="alert">{{ notice }}</p>
+      <p v-if="detail?.reason">{{ detail.reason }}</p>
+      <template v-else-if="detail"
+        ><p v-if="confirming">
+          Вернуть все перечисленные значения и отменить связанные изменения
+          истории?
+        </p>
+        <button class="danger" :disabled="pending" @click="undo">
+          {{ confirming ? "Подтвердить отмену" : "Отменить действие" }}
+        </button>
+      </template>
+    </dialog>
+    <p v-if="notice && !dialog?.open" role="status">{{ notice }}</p>
     <form class="audit-filters" @submit.prevent="applyFilters">
       <label>
         Администратор
@@ -137,7 +247,17 @@ function applyFilters() {
             <td class="audit-actor">
               {{ item.actorName || "Аккаунт удалён" }}
             </td>
-            <td>{{ item.title }}</td>
+            <td>
+              {{ item.title }}
+              <span v-if="item.action?.undoneAt"> · отменено</span>
+              <button v-if="head" class="audit-open" @click="inspect(item)">
+                Подробности{{
+                  item.action && !item.action.undoneAt && !item.action.blocked
+                    ? " и отмена"
+                    : ""
+                }}
+              </button>
+            </td>
             <td class="audit-fields">{{ item.fields.join(", ") || "—" }}</td>
           </tr>
         </tbody>
@@ -242,6 +362,65 @@ table {
 @media (max-width: 540px) {
   .audit-filters label {
     min-width: 100%;
+  }
+}
+</style>
+<style scoped>
+.audit-dialog {
+  width: min(810px, 94vw);
+  max-height: 92dvh;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 22px;
+}
+.audit-dialog::backdrop {
+  background: #061424aa;
+}
+.audit-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.audit-scroll {
+  max-height: 48dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  margin: 16px 0;
+}
+.audit-scroll h3 {
+  margin: 14px 0 6px;
+  font-size: 16px;
+}
+.audit-values {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 16px 1.4fr;
+  gap: 8px;
+  font-size: 14px;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.audit-values del {
+  color: var(--muted);
+  text-decoration: none;
+}
+.audit-values ins {
+  text-decoration: none;
+  font-weight: 600;
+}
+.audit-open {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+}
+@media (max-width: 600px) {
+  .audit-values {
+    grid-template-columns: 1fr 16px 1fr;
+  }
+  .audit-values b {
+    grid-column: 1/-1;
   }
 }
 </style>

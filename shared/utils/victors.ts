@@ -27,6 +27,12 @@ type CompletionRecord = Pick<
     >
   >;
 export interface VictorData {
+  levels?: {
+    id: number;
+    verificationPlayerId?: number | null;
+    verificationRegion?: District["region"] | null;
+    verificationDate?: string | null;
+  }[];
   players: (Pick<Player, "id" | "name" | "districtId"> &
     Partial<Pick<Player, "deletedAt">>)[];
   districts: District[];
@@ -156,15 +162,42 @@ export function regionalFirstVictors(
   levelId: number,
 ): RegionalFirstVictor[] {
   const allVictors = levelVictors(data, levelId);
+  const level = data.levels?.find((item) => item.id === levelId);
+  if (level?.verificationPlayerId) {
+    const player = data.players.find(
+      (p) => p.id === level.verificationPlayerId && !p.deletedAt,
+    );
+    const verifier = allVictors.find(
+      (v) => v.playerId === level.verificationPlayerId,
+    );
+    if (verifier) {
+      verifier.isVerifier = true;
+      verifier.region = level.verificationRegion ?? verifier.region;
+    } else if (player && level.verificationRegion) {
+      allVictors.push({
+        playerId: player.id,
+        name: player.name,
+        districtId: player.districtId,
+        region: level.verificationRegion,
+        achievedAt: level.verificationDate ?? null,
+        isFirstRk: false,
+        isFirstSpb: false,
+        isFirstLo: false,
+        isVerifier: true,
+        firstVictorOverride: false,
+      });
+    }
+  }
   const districts = new Map(
     data.districts.map((district) => [district.id, district]),
   );
   return (["spb", "lo"] as const)
     .map((region): RegionalFirstVictor => {
+      const verifiers = allVictors.filter(
+        (v) => v.region === region && v.isVerifier,
+      );
       const victors = allVictors.filter(
-        (victor) =>
-          victor.region === region &&
-          (!victor.isVerifier || victor.firstVictorOverride),
+        (victor) => victor.region === region && !victor.isVerifier,
       );
       const extraDates = (data.extras ?? [])
         .filter(
@@ -187,23 +220,30 @@ export function regionalFirstVictors(
       const firstDate =
         firstDates.filter((date): date is string => date !== null).sort()[0] ??
         null;
+      const winners = marked.length
+        ? marked
+        : firstDate
+          ? victors.filter((v) => v.achievedAt === firstDate)
+          : victors.length === 1
+            ? victors
+            : [];
+      const rk = victors.filter((v) => v.isFirstRk && !winners.includes(v));
       return {
         region,
         label: region === "spb" ? "Санкт-Петербург" : "Ленинградская область",
         firstDate,
-        victors: marked.length
-          ? marked
-          : firstDate
-            ? victors.filter((victor) => victor.achievedAt === firstDate)
-            : victors.length === 1
-              ? victors
-              : [],
+        victors: [...verifiers, ...rk, ...winners],
         hasUndated: dates.includes(null),
-        hasCompletions: dates.length > 0,
+        hasCompletions: dates.length > 0 || verifiers.length > 0,
         manual: marked.length > 0,
       };
     })
-    .sort((a, b) => compareCompletionDates(a.firstDate, b.firstDate));
+    .sort(
+      (a, b) =>
+        Number(b.victors.some((v) => v.isVerifier)) -
+          Number(a.victors.some((v) => v.isVerifier)) ||
+        compareCompletionDates(a.firstDate, b.firstDate),
+    );
 }
 
 export function firstLevelVictors(
