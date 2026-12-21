@@ -103,8 +103,32 @@ try {
   assert.equal(uploaded.status, 200, JSON.stringify(uploaded.value));
   assert.match(uploaded.value.url, /^\/media\/[0-9a-f-]+\.png$/);
   const image = await fetch(origin + uploaded.value.url);
+  assert.equal(image.status, 200);
   assert.equal(image.headers.get("content-type"), "image/png");
+  assert.equal(image.headers.get("content-length"), String(png.length));
+  assert.equal(
+    image.headers.get("cache-control"),
+    "public, max-age=31536000, immutable",
+  );
   assert.deepEqual(Buffer.from(await image.arrayBuffer()), png);
+  const missing = await fetch(
+    origin + "/media/12345678-0000-4000-abcd-000000000000.png",
+  );
+  assert.equal(missing.status, 404);
+  await missing.body?.cancel();
+  const large = Buffer.concat([png, randomBytes(256 * 1024)]);
+  const largeUpload = await call("/api/admin/media", {
+    method: "POST",
+    cookie: admin,
+    raw: large,
+    contentType: "image/png",
+  });
+  assert.equal(largeUpload.status, 200);
+  const largeUrl = origin + largeUpload.value.url;
+  const partial = await fetch(largeUrl);
+  await partial.body.cancel();
+  const complete = await fetch(largeUrl);
+  assert.deepEqual(Buffer.from(await complete.arrayBuffer()), large);
   assert.equal(
     (
       await call("/api/admin/media", {
