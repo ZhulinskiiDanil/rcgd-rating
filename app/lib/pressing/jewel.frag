@@ -8,7 +8,7 @@ in vec3 V;
 in vec2 st;
 flat in int kind;
 out vec4 outColor;
-uniform sampler2D plates, others, ticket, insert, wear, preview;
+uniform sampler2D plates, others, ticket, insert, wear, preview, dryBrush;
 uniform float printed;
 uniform vec2 tile;
 uniform vec3 ink;
@@ -75,11 +75,26 @@ void main() {
     }else color=art;
     // Bisect the actual face through its spindle. Both inks share the
     // polycarbonate reflections, lettering and diffraction of the outer ring.
-    float split=dot(p,vec2(.8,-.6));
-    float pixel=max(fwidth(split),.00045);
-    vec2 photo=(run==0.?vec2(.204,.468):vec2(.5,.5))+vec2(p.x-.218,-p.y-.054)*vec2(.65,1.15556);
-    vec3 thumbnail=texture(preview,abs(photo)).rgb;
-    color=mix(color,thumbnail,printed*smoothstep(-.5*pixel,.5*pixel,split));
+    // The preview and dry ink both use the same local axes. The image
+    // lettering follows the diagonal even when the viewer turns the case.
+    vec2 axis=vec2(.6,-.8);
+    vec2 uv=st-.5;
+    float along=.5+dot(uv,axis);
+    float split=dot(uv,vec2(-axis.y,axis.x));
+    vec2 photo=vec2(along,abs(.009+split*(16./9.)));
+    vec3 thumbnail=texture(preview,photo).rgb;
+
+    // Two different strips of the stroke catch ink from either side. Use
+    // mip-filtered alpha so the fibres stay attached to the moving print.
+    float brushX=mix(along,1.-along,mod(run,2.));
+    float offset=.063*fract(run*.618);
+    vec2 brushUV=vec2(.074+.86*brushX,.408+offset+split*1.35);
+    float flecks=texture(dryBrush,brushUV).a;
+    float gaps=texture(dryBrush,vec2(1.-brushUV.x,.634-offset-split*1.7)).a;
+    float edge=split+.043*(flecks-gaps);
+    float feather=max(.024,.68*fwidth(split));
+    float coverage=smoothstep(-feather,feather,edge);
+    color=mix(color,thumbnail,printed*coverage);
     float rim=1.-smoothstep(.119,.121,d);
     float outer=smoothstep(.456,.46,d);
     vec3 foil=diffract(r,p);

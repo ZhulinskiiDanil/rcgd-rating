@@ -122,6 +122,9 @@ export function createStudio(
   const controller = new AbortController();
   const { signal } = controller;
   gl.uniform1i(at("preview"), 6);
+  gl.uniform1i(at("dryBrush"), 7);
+  gl.activeTexture(gl.TEXTURE7);
+  const brush = createTexture(gl);
   const covers = makeCovers(gl, levels, upload, signal);
   const ribbons = makeRibbons(gl, levels, upload);
   gl.bindVertexArray(vao);
@@ -151,7 +154,29 @@ export function createStudio(
       );
       if (!signal.aborted) upload(i, textures[i]!, image);
     });
-    await Promise.all([type, ...plates]);
+    // Brush stroke by liftarn, CC0. https://freesvg.org/brush-stroke
+    const ink = decodeImage("/press/dry-brush.png", signal).then(
+      (image) => {
+        if (!signal.aborted) upload(7, brush, image);
+      },
+      () => {
+        // A missing texture should only remove the fibres, not the collection.
+        if (signal.aborted) return;
+        bind(7, brush);
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA,
+          1,
+          1,
+          0,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          null,
+        );
+      },
+    );
+    await Promise.all([type, ink, ...plates]);
     if (!signal.aborted) ribbons.numbers();
   }
   let atlas: Promise<void> | undefined;
@@ -272,6 +297,7 @@ export function createStudio(
     draw,
     destroy() {
       controller.abort();
+      gl.deleteTexture(brush);
       covers.destroy();
       ribbons.destroy();
       for (const t of [...textures, ...spines.values()]) gl.deleteTexture(t);

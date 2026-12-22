@@ -11,7 +11,6 @@ const art = computed(() => edition(props.level));
     :style="{
       '--plate': 'url(' + art.src + ')',
       '--cut': (art.tile % 3) * 50 + '% ' + Math.floor(art.tile / 3) * 50 + '%',
-      '--focus': art.run === 0 ? '-40%' : '23%',
       '--tint': art.run < 18 ? 'transparent' : art.color + '88',
     }"
   >
@@ -31,11 +30,25 @@ const art = computed(() => edition(props.level));
     var(--plate) var(--cut) / 300% 300%;
   mask-image: radial-gradient(circle, transparent 11%, black 11.6%);
 }
-.artwork {
-  clip-path: polygon(87.5% 0, 100% 0, 100% 100%, 12.5% 100%);
-}
-.artwork :deep(img) {
-  object-position: var(--focus) 50%;
+/* Keep the print and mask on the same 3:4 axis as the WebGL disc. */
+.disc-print .artwork {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 56.25%;
+  transform-origin: 50% 0;
+  transform: rotate(-53.130102deg) translateY(-0.9%);
+  mask-image:
+    linear-gradient(to bottom, transparent, black 5%),
+    url("/press/dry-brush.png");
+  mask-size:
+    100% 100%,
+    112% auto;
+  mask-position:
+    center,
+    center 95%;
+  mask-repeat: no-repeat;
 }
 .disc-print::after {
   content: "";
