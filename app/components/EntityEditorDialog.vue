@@ -185,22 +185,22 @@ onBeforeUnmount(() => {
 <style scoped lang="scss">
 .entity-dialog {
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 20px;
+  border: 0;
+  border-radius: var(--radius);
   max-width: min(940px, calc(100vw - 40px));
   width: 940px;
   max-height: calc(100dvh - 48px);
   color: var(--text);
   background: var(--surface);
-  box-shadow: 0 24px 100px #0005;
+  box-shadow: var(--glint), var(--floating);
   overflow: auto;
   font:
-    16px/1.6 "Golos Text",
+    16px/1.6 var(--ui),
     sans-serif;
   box-sizing: border-box;
 }
 .entity-dialog::backdrop {
-  background: #06112699;
+  background: rgb(var(--umber) / 0.45);
   backdrop-filter: blur(4px);
 }
 .dialog-body {
@@ -220,7 +220,7 @@ onBeforeUnmount(() => {
   margin-bottom: 4px;
 }
 .dialog-header h2 {
-  font-size: 26px;
+  font-size: clamp(24px, 2.35vw, 34px);
   letter-spacing: -0.03em;
   line-height: 1.2;
   margin: 0;
@@ -281,7 +281,7 @@ onBeforeUnmount(() => {
   padding: 14px 18px;
   box-shadow: var(--shadow);
   font:
-    14px/1.5 "Golos Text",
+    14px/1.5 var(--ui),
     sans-serif;
   max-width: calc(100vw - 40px);
   box-sizing: border-box;

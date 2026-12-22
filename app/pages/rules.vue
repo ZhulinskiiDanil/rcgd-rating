@@ -1,6 +1,23 @@
 <script setup lang="ts">
 import { formatPosition, formatScore } from "#shared/utils/presentation";
 import { progressPosition, geometricMean } from "#shared/utils/rating";
+const section = ref("players");
+const barHeight = (n: number | "" | undefined) =>
+  n && n >= 1 && n <= 150 ? (151 - n) / 150 : n === "" ? 1 / 150 : 0;
+let watched: IntersectionObserver | undefined;
+onMounted(() => {
+  watched = new IntersectionObserver(
+    (entries) => {
+      const current = entries.find((entry) => entry.isIntersecting);
+      if (current) section.value = current.target.id;
+    },
+    { rootMargin: "-4% 0px -74% 0px" },
+  );
+  document
+    .querySelectorAll(".rule-section")
+    .forEach((el) => watched?.observe(el));
+});
+onBeforeUnmount(() => watched?.disconnect());
 const examplePlace = ref(12),
   exampleProgress = ref(75),
   exampleList = ref(50),
@@ -36,18 +53,37 @@ useHead({ title: "Как считается рейтинг · СПб Demonlist" 
       <div>
         <h1>Как считается рейтинг</h1>
         <p class="page-intro">
-          Рейтинг сделан на основе GD Stats by Lev. Шесть сильнейших результатов
-          — одна формула для всего региона.
+          В зачёт идут шесть лучших результатов. Система основана на GD Stats by
+          Lev.
         </p>
       </div>
+      <NuxtLink to="/forecast" class="ts-button"
+        >Будущий рейтинг <AppIcon name="arrow" :size="18"
+      /></NuxtLink>
     </header>
     <div class="rules-layout">
       <nav class="rules-nav" aria-label="Разделы правил">
-        <a href="#players"><AppIcon name="users" />Игроки</a
-        ><a href="#progress"><AppIcon name="trophy" />Прогрессы</a
-        ><a href="#districts"><AppIcon name="map" />Районы</a
-        ><a href="#sources"><AppIcon name="globe" />Источники</a
-        ><a href="#legacy"><AppIcon name="archive" />Legacy и история</a>
+        <a
+          href="#players"
+          :aria-current="section === 'players' ? 'location' : undefined"
+          ><AppIcon name="users" />Игроки</a
+        ><a
+          href="#progress"
+          :aria-current="section === 'progress' ? 'location' : undefined"
+          ><AppIcon name="trophy" />Прогрессы</a
+        ><a
+          href="#districts"
+          :aria-current="section === 'districts' ? 'location' : undefined"
+          ><AppIcon name="map" />Районы</a
+        ><a
+          href="#sources"
+          :aria-current="section === 'sources' ? 'location' : undefined"
+          ><AppIcon name="globe" />Источники</a
+        ><a
+          href="#legacy"
+          :aria-current="section === 'legacy' ? 'location' : undefined"
+          ><AppIcon name="archive" />Legacy и история</a
+        >
       </nav>
       <div class="rules-content">
         <section id="players" class="rule-section">
@@ -66,13 +102,6 @@ useHead({ title: "Как считается рейтинг · СПб Demonlist" 
             сильнее шестого, он занимает его место. Для каждого уровня берётся
             лучший результат. Прохождение заменяет прогресс.
           </p>
-          <p>
-            Администрация может приравнять уровень вне списка к уровню из
-            топа-150. Если его приравняли к The Golden, за 100% игрок получает
-            текущий вес The Golden. В профиле остаётся название пройденного
-            уровня. Такой рекорд не меняет общий лист и рейтинг районов. Если
-            The Golden покинет топ-150, рекорд перестанет влиять на балл.
-          </p>
           <div class="rule-callout">
             <AppIcon name="check" />
             <p>
@@ -82,11 +111,20 @@ useHead({ title: "Как считается рейтинг · СПб Demonlist" 
             </p>
           </div>
           <div class="example-panel panel">
-            <h3>Попробуйте шесть хардестов</h3>
+            <h3>Расчёт по шести результатам</h3>
             <div class="hardest-controls">
               <label v-for="(_, i) in hardestInputs" :key="i"
-                >Результат {{ i + 1
-                }}<input
+                ><span class="meter" aria-hidden="true"
+                  ><i
+                    :style="{
+                      transform:
+                        'scaleY(' +
+                        barHeight(hardestInputs[i]).toFixed(5) +
+                        ')',
+                    }"
+                /></span>
+                <span><span class="sr-only">Результат </span>{{ i + 1 }}</span
+                ><input
                   v-model.number="hardestInputs[i]"
                   type="number"
                   min="1"
@@ -104,10 +142,19 @@ useHead({ title: "Как считается рейтинг · СПб Demonlist" 
               ><template v-else>Укажите позиции от 1 до 150.</template>
             </p>
             <p>
-              Пустое поле — позиция 150. Для прогресса введите его условную
-              позицию из формулы ниже.
+              Чем выше столбец, тем лучше позиция результата. Пустое поле
+              считается за позицию 150. Для прогресса введите условную позицию
+              из формулы ниже.
             </p>
           </div>
+          <h3>Приравненные уровни</h3>
+          <p>
+            Администрация может приравнять уровень вне списка к уровню из
+            топа-150. Если его приравняли к The Golden, за 100% игрок получает
+            текущий вес The Golden. В профиле остаётся название пройденного
+            уровня. Такой рекорд не меняет общий лист и рейтинг районов. Если
+            The Golden покинет топ-150, рекорд перестанет влиять на балл.
+          </p>
         </section>
         <section id="progress" class="rule-section">
           <h2>Как учитываются прогрессы</h2>
@@ -135,7 +182,7 @@ useHead({ title: "Как считается рейтинг · СПб Demonlist" 
             </div>
             <div>
               <dt>T</dt>
-              <dd>Конец уровня: последняя возможность умереть</dd>
+              <dd>Конец уровня, последняя возможность погибнуть</dd>
             </div>
           </dl>
           <p>
@@ -284,313 +331,419 @@ useHead({ title: "Как считается рейтинг · СПб Demonlist" 
   </article>
 </template>
 <style scoped lang="scss">
-.hardest-controls {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.rules-page {
+  max-width: 1120px;
+  margin: auto;
+}
+.page-heading {
+  align-items: center;
+  margin-bottom: clamp(38px, 5vw, 71px);
+}
+h1 {
+  font-size: clamp(44px, 5vw, 74px);
+}
+.page-intro {
+  max-width: 49ch;
+}
+.ts-button {
+  flex-shrink: 0;
+  min-height: 50px;
+  padding-inline: 20px;
   gap: 14px;
-  label {
-    min-width: 0;
-  }
-}
-.hardest-equation {
-  overflow-wrap: anywhere;
-  font-size: 18px;
-}
-@media (max-width: 520px) {
-  .hardest-controls {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.page-heading h1 {
-  margin-bottom: 13px;
 }
 .rules-layout {
   display: grid;
-  grid-template-columns: 205px minmax(0, 790px);
-  gap: 50px;
-  margin-top: 40px;
+  grid-template-columns: 235px minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(36px, 6.8vw, 108px);
 }
 .rules-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  align-self: start;
   position: sticky;
-  top: 100px;
-  border-left: 1px solid var(--line);
+  top: 24px;
+  padding: 8px;
+  display: grid;
+  gap: 3px;
+  border-radius: calc(var(--control) + 8px);
+  background: var(--surface);
+  box-shadow: var(--shadow), var(--glint);
   a {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
+    padding: 13px 15px;
+    border-radius: var(--control);
+    font-size: 15px;
     color: var(--muted);
-    font-size: 14px;
-    padding: 11px 17px;
-    text-decoration: none;
-    &:hover {
-      color: var(--accent);
-    }
-    svg {
-      width: 15px;
-      height: 15px;
-    }
+    font-weight: 550;
+    transition:
+      background 0.28s,
+      color 0.24s;
+  }
+  a:hover {
+    color: var(--text);
+    background: var(--surface-raised);
+  }
+  a[aria-current] {
+    background: var(--ink);
+    color: var(--on-ink);
+    box-shadow: var(--lift);
   }
 }
 .rules-content {
   min-width: 0;
 }
 .rule-section {
-  padding-bottom: 36px;
-  margin-bottom: 34px;
-  border-bottom: 1px solid var(--line);
-  scroll-margin-top: 100px;
-  &:last-child {
-    border: none;
-    margin-bottom: 0;
-    padding-bottom: 0;
-  }
   h2 {
-    font-size: 26px;
-    margin: 0 0 20px;
+    margin-bottom: 20px;
+  }
+  & + & {
+    margin-top: clamp(46px, 6vw, 82px);
+    padding-top: clamp(30px, 4.4vw, 60px);
+    border-top: 1px solid var(--line);
   }
   > p {
-    font-size: 16px;
-    color: var(--muted);
-    line-height: 1.9;
-    margin: 16px 0;
+    margin: 14px 0 0;
+    font-size: clamp(16px, 1.22vw, 18px);
+    line-height: 1.65;
+    letter-spacing: -0.017em;
+    max-width: 69ch;
+  }
+  > p a {
+    color: var(--accent);
+    font-weight: 585;
+  }
+  > h3 {
+    margin-top: 36px;
+  }
+}
+.formula {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-radius: var(--radius-sm);
+  padding: 22px;
+  background: var(--accent-soft);
+  color: var(--text);
+  margin: 23px 0;
+  code {
+    font: 565 clamp(17px, 1.4vw, 21px)/1.62 var(--numeric);
+    letter-spacing: -0.02em;
+    background: none;
+    padding: 0;
+    overflow-wrap: normal;
   }
 }
 .rule-callout {
   display: flex;
   align-items: flex-start;
-  gap: 13px;
-  padding: 18px 20px;
-  margin-top: 24px;
-  background: var(--accent-soft);
-  border-left: 2px solid var(--accent);
-  > svg {
-    color: var(--accent);
-    flex-shrink: 0;
-    width: 18px;
-    height: 18px;
+  gap: 12px;
+  margin: 20px 0;
+  svg {
+    color: var(--success);
     margin-top: 2px;
   }
   p {
-    font-size: 14px;
-    color: var(--muted);
-    line-height: 1.8;
-    margin: 0;
-  }
-  strong {
-    color: var(--text);
-    font-weight: 500;
-  }
-}
-.formula {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 26px;
-  margin: 26px 0;
-  overflow-x: auto;
-  code {
-    background: none;
-    padding: 0;
-    border-radius: 0;
-    font-family: "Golos Text", sans-serif;
-    font-size: clamp(17px, 2vw, 24px);
-    white-space: nowrap;
-    color: var(--accent);
-  }
-  sup {
-    font-size: 14px;
-    padding-left: 4px;
+    font-size: 16px;
+    line-height: 1.52;
   }
 }
 .formula-legend {
-  margin: 20px 0 24px;
   display: grid;
-  gap: 13px;
-  div {
-    display: flex;
-    align-items: baseline;
-    gap: 18px;
-    font-size: 14px;
-  }
-  dt {
-    color: var(--accent);
-    font-weight: 600;
-    width: 10px;
-    flex-shrink: 0;
-  }
-  dd {
-    margin: 0;
-    color: var(--muted);
-    line-height: 1.65;
-  }
+  gap: 10px;
+  margin-block: 21px;
+}
+.formula-legend div {
+  display: flex;
+  align-items: baseline;
+  gap: 15px;
+}
+dt {
+  color: var(--accent);
+  font: 665 18px var(--numeric);
+  min-width: 20px;
 }
 .example-panel {
-  padding: 24px;
-  margin-top: 25px;
-  > p {
-    margin: 20px 0 0;
-    font-size: 14px;
+  margin-top: 29px;
+  p {
+    font-size: 15px;
     color: var(--muted);
-    line-height: 1.7;
+    margin: 18px 0 0;
+  }
+  h3 {
+    margin: 0;
+  }
+  .hardest-equation {
+    text-align: center;
+    font: 520 17px/1.53 var(--numeric);
+    color: var(--text);
+    background: var(--surface-raised);
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    letter-spacing: -0.019em;
+    overflow-wrap: anywhere;
+  }
+  .hardest-equation strong {
+    font-size: 22px;
+    color: var(--accent);
+    white-space: nowrap;
+    letter-spacing: -0.03em;
+  }
+  input:where([type="number"]) {
+    background: var(--surface);
+  }
+}
+.hardest-controls {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px;
+  margin: 24px 0 0;
+  label {
+    text-align: center;
+    color: var(--muted);
+    font: 555 14px var(--numeric);
+  }
+  input {
+    padding: 8px;
+    text-align: center;
+    color: var(--text);
+    font: 545 16px var(--numeric);
+  }
+  input::-webkit-inner-spin-button {
+    display: none;
+  }
+}
+.meter {
+  display: block;
+  position: relative;
+  width: min(34px, 60%);
+  height: 91px;
+  justify-self: center;
+  i {
+    position: absolute;
+    inset: 0;
+    transform-origin: bottom;
+    transition: transform 0.47s var(--spring);
+    border-radius: 20px;
+    background: linear-gradient(112deg, var(--sky), var(--signal) 68%);
+    box-shadow:
+      inset 2px 3px 4px #fff5,
+      inset -2px -3px 4px #6c381319,
+      0 6px 12px -4px rgb(var(--umber) / 0.1);
   }
 }
 .example-heading {
   display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 24px;
-  h3 {
-    font-size: 14px;
-    font-weight: 500;
-    margin: 0;
-  }
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
   > span {
     font-size: 14px;
     color: var(--muted);
   }
 }
 .example-controls {
+  margin-top: 24px;
   display: grid;
-  grid-template-columns: 110px minmax(100px, 1fr) 130px;
-  gap: 26px;
-  align-items: start;
-  label {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-    color: var(--muted);
-    font-size: 14px;
-  }
-  input[type="number"] {
-    width: 100%;
-    font-size: 16px;
-    padding: 9px 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 19px;
+  .progress-control {
+    grid-area: 2/1/3/3;
   }
 }
-.progress-control {
-  > span:first-child {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    strong {
-      font-size: 15px;
-      color: var(--text);
-      font-weight: 500;
-    }
-  }
-  input[type="range"] {
-    width: 100%;
-    accent-color: var(--accent);
-    padding: 0;
-    height: 22px;
-    cursor: pointer;
-    background: transparent;
-  }
-  .range-endpoints {
-    display: flex;
-    justify-content: space-between;
-    font-size: 14px;
-    margin-top: -5px;
-  }
+.progress-control > span,
+.range-endpoints {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.progress-control strong {
+  font: 660 18px var(--numeric);
+  color: var(--accent);
+}
+.range-endpoints {
+  font-size: 13px;
+  color: var(--muted);
+}
+.progress-control input {
+  padding: 0;
+  min-height: 22px;
+  border: none;
+  box-shadow: none;
+  background: none;
+  accent-color: var(--signal);
+  cursor: pointer;
 }
 .example-result {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  border-left: 1px solid var(--line);
-  padding-left: 24px;
+  padding: 12px 14px;
+  background: var(--surface-raised);
+  border-radius: var(--radius-sm);
   span {
-    font-size: 14px;
+    display: block;
     color: var(--muted);
+    font-size: 14px;
   }
   strong {
+    font: 670 clamp(25px, 2.1vw, 36px)/1.2 var(--numeric);
+    letter-spacing: -0.047em;
     color: var(--accent);
-    font-size: 26px;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
   }
 }
 .source-links {
-  margin: 24px 0;
-  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-block: 22px;
   a {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 15px;
-    padding: 18px 0;
-    border-bottom: 1px solid var(--line);
-    text-decoration: none;
-    span {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    strong {
-      font-size: 15px;
-      font-weight: 500;
-      color: var(--text);
-    }
-    small {
-      font-size: 14px;
-      color: var(--muted);
-    }
-    svg {
-      width: 15px;
-      height: 15px;
-    }
-    &:hover strong {
+    gap: 12px;
+    background: var(--surface);
+    padding: 21px;
+    border-radius: var(--radius-sm);
+    box-shadow: var(--lift);
+    transition: transform 0.36s var(--spring);
+    &:hover {
+      transform: translateY(-3px);
       color: var(--accent);
     }
   }
+  strong {
+    display: block;
+    font-size: 18px;
+    letter-spacing: -0.036em;
+    font-weight: 650;
+  }
+  small {
+    display: block;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.38;
+    margin-top: 3px;
+  }
 }
-@media (max-width: 900px) {
+:root[data-design="sails"] {
+  h1 {
+    font: var(--display-weight) clamp(36px, 3.8vw, 53px)/1.14 var(--display);
+    letter-spacing: -0.038em;
+    transform: rotate(-1.3deg);
+  }
+  .formula {
+    rotate: -0.6deg;
+  }
+  .rules-nav a[aria-current] {
+    rotate: -1.6deg;
+  }
+}
+@media (min-width: 1051px) {
+  :root[data-design="sails"] .rules-layout {
+    grid-template-columns: minmax(0, 1fr) 235px;
+  }
+  :root[data-design="sails"] .rules-nav {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+@media (max-width: 980px) {
   .rules-layout {
-    grid-template-columns: 1fr;
-    gap: 25px;
+    display: block;
   }
   .rules-nav {
-    position: static;
-    flex-direction: row;
-    flex-wrap: wrap;
-    border-left: 0;
-    border-bottom: 1px solid var(--line);
-    padding-bottom: 20px;
-    gap: 10px;
+    position: relative;
+    top: 0;
+    display: flex;
+    overflow-x: auto;
+    gap: 5px;
+    margin-bottom: 34px;
+    scrollbar-width: thin;
+    padding: 5px;
     a {
-      padding: 7px 10px 7px 0;
+      white-space: nowrap;
+      font-size: 14px;
+      padding: 11px 14px;
+      gap: 7px;
     }
   }
 }
-@media (max-width: 550px) {
-  .rule-section h2 {
-    font-size: 22px;
+@media (max-width: 700px) {
+  .page-heading {
+    margin-bottom: 24px;
   }
-  .example-panel {
-    padding: 20px;
+  h1,
+  :root[data-design="sails"] h1 {
+    font-size: clamp(30px, 7vw, 44px);
   }
-  .example-controls {
-    grid-template-columns: 90px 1fr;
-    gap: 20px;
+  .rules-nav {
+    margin-bottom: 26px;
   }
-  .example-result {
-    grid-column: 1 / -1;
-    border-left: 0;
-    padding-left: 0;
-    border-top: 1px solid var(--line);
-    padding-top: 18px;
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
+  .rules-nav a {
+    padding: 12px;
+    font-size: 14px;
+  }
+  .rules-nav svg {
+    display: none;
+  }
+  .source-links {
+    grid-template-columns: 1fr;
   }
   .formula {
-    padding: 20px 16px;
+    padding: 14px;
+    code {
+      font-size: 16px;
+    }
+  }
+  .ts-button {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .example-panel {
+    padding: 18px;
+    margin-inline: -3px;
+  }
+  .example-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 10px;
+    label:first-child {
+      grid-column: 1/-1;
+    }
+    .progress-control {
+      grid-area: 3/1/4/3;
+    }
+    .example-result {
+      grid-column: 1/-1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+  }
+  .hardest-controls {
+    gap: 5px;
+    margin-top: 20px;
+    label {
+      font-size: 12px;
+    }
+  }
+  .hardest-controls input {
+    padding: 9px 0;
+    font-size: 14px;
+    border-radius: 10px;
+  }
+  .example-panel .hardest-equation {
+    font-size: 14px;
+    padding: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .hardest-controls {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .meter {
+    height: 60px;
   }
 }
 </style>

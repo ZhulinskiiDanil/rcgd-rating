@@ -12,7 +12,14 @@ const props = withDefaults(
 const fallback = computed(() =>
   createAvatar(initials, {
     seed: props.name,
-    backgroundColor: ["3155c9", "3d65a8", "516d92", "465caa", "38588a"],
+    backgroundColor: [
+      "b04427",
+      "935683",
+      "38695f",
+      "965926",
+      "5a567d",
+      "a23851",
+    ],
   }).toDataUri(),
 );
 const failed = ref(false);
@@ -36,12 +43,13 @@ watch(
 </template>
 <style scoped lang="scss">
 img {
-  border-radius: 10px;
+  border-radius: 50%;
   vertical-align: middle;
   object-fit: cover;
   flex-shrink: 0;
   background: var(--surface-raised);
-  border: 1px solid var(--line);
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
   box-sizing: border-box;
 }
 .small {

@@ -15,8 +15,9 @@ const props = withDefaults(
     entityType: ForecastEntity;
     entityId: number;
     showFormula?: boolean;
+    standalone?: boolean;
   }>(),
-  { showFormula: true },
+  { showFormula: true, standalone: false },
 );
 const { data } = await useCatalog();
 const boundary = computed(() => listBoundary(data.value?.levels ?? []));
@@ -29,7 +30,7 @@ type Plan = {
 };
 const plans = ref<Plan[]>([{ key: 1, levelId: "", percent: 100 }]);
 let nextKey = 2;
-const search = ref("");
+
 watch(
   () => [props.entityType, props.entityId],
   () => {
@@ -45,9 +46,7 @@ const candidates = computed(() =>
         !l.deletedAt &&
         withinListBoundary(l, data.value!.levels, boundary.value) &&
         l.status !== "legacy" &&
-        (l.globalRank !== null || l.manualPosition !== null) &&
-        (l.name.toLowerCase().includes(search.value.trim().toLowerCase()) ||
-          plans.value.some((p) => p.levelId === l.id)),
+        (l.globalRank !== null || l.manualPosition !== null),
     )
     .sort(
       (a, b) =>
@@ -55,6 +54,21 @@ const candidates = computed(() =>
         (b.globalRank ?? b.manualPosition ?? Infinity),
     ),
 );
+const choices = computed(() => [
+  { label: "Выберите уровень", value: "", icon: "search" },
+  ...candidates.value.map((level) => ({
+    level,
+    value: level.id,
+    label: level.name,
+    hint: level.globalRank
+      ? "#" + level.globalRank + " Global"
+      : "Свой уровень",
+    keywords: [
+      level.creator,
+      level.localRank ? "#" + level.localRank : "",
+    ].join(" "),
+  })),
+]);
 const source = computed(() =>
   data.value
     ? {
@@ -94,6 +108,7 @@ const result = computed(() => {
     };
   }
 });
+const planned = computed(() => plans.value.some((p) => !!p.levelId));
 const transitions = computed(
   () =>
     result.value?.value?.changes.filter((c) => c.fromTier !== c.toTier) ?? [],
@@ -114,12 +129,13 @@ function selectLevel(plan: Plan) {
 function note(plan: Plan) {
   if (!source.value || !plan.levelId) return "";
   const level = source.value.levels.find((l) => l.id === plan.levelId)!;
+  if (!level) return "";
   if (props.entityType === "players") {
     const existing = source.value.records.find(
       (r) => r.playerId === props.entityId && r.levelId === plan.levelId,
     );
     if (existing && effectivePercent(existing) >= plan.percent)
-      return "Этот результат уже достигнут; учитывается лучший.";
+      return "Такой результат уже есть. В расчёт пойдёт лучший.";
     if (plan.percent < 100) {
       const completed = result.value?.value
         ? result.value.value.levels
@@ -147,222 +163,371 @@ function note(plan: Plan) {
 }
 </script>
 <template>
-  <section class="forecast">
+  <section class="forecast" :class="{ standalone }">
     <div class="forecast-heading">
-      <h2>Будущий рейтинг</h2>
+      <h2 v-if="!standalone">Будущий рейтинг</h2>
       <p class="muted">
         {{
           entityType === "players"
-            ? "Добавь запланированные прохождения и прогрессы."
-            : "Добавь запланированные прохождения жителей района. Прогрессы не участвуют в рейтинге районов."
+            ? "Добавьте уровень и укажите результат в процентах."
+            : "Для района учитываются только полные прохождения."
         }}
-        Все позиции пересчитаются с учётом изменений СПб-листа.
+        Изменения листа попадут в расчёт автоматически.
       </p>
     </div>
-    <div class="plan-editor panel">
-      <label class="search"
-        >Поиск уровня<input
-          v-model="search"
-          type="search"
-          placeholder="Название из глобала или собственных уровней"
-      /></label>
-      <div v-for="(plan, i) in plans" :key="plan.key" class="plan-row">
-        <label
-          >Уровень {{ i + 1
-          }}<select v-model="plan.levelId" @change="selectLevel(plan)">
-            <option value="">Выбери уровень</option>
-            <option
-              v-for="level in candidates"
-              :key="level.id"
-              :value="level.id"
-            >
-              {{ level.name }} ·
-              {{
-                level.globalRank
-                  ? "#" + level.globalRank + " Global"
-                  : "Собственный уровень"
-              }}
-            </option>
-          </select></label
-        ><label v-if="entityType === 'players'" class="percent"
-          >Результат, %<input
-            v-model.number="plan.percent"
-            type="number"
-            min="1"
-            max="100"
-            step="1" /></label
-        ><button
-          type="button"
-          :aria-label="`Убрать результат ${i + 1}`"
-          @click="plans.splice(i, 1)"
-        >
-          <AppIcon name="close" />
-        </button>
+    <div class="simulator">
+      <div class="plan-editor panel">
         <div
-          v-if="entityType === 'players' && plan.levelId && plan.percent < 100"
-          class="threshold-controls"
+          v-for="(plan, i) in plans"
+          :key="plan.key"
+          class="plan-row"
+          :class="{ district: entityType === 'districts' }"
         >
           <label
-            >Лист-процент t<input
-              v-model.number="plan.listPercent"
+            >Уровень {{ i + 1
+            }}<ChoiceMenu
+              v-model="plan.levelId"
+              :label="'Уровень ' + (i + 1)"
+              :options="choices"
+              search="Название, автор или место"
+              @change="selectLevel(plan)" /></label
+          ><label v-if="entityType === 'players'" class="percent"
+            >Результат, %<input
+              v-model.number="plan.percent"
               type="number"
-              min="0.01"
-              max="99.99"
-              step="0.01" /></label
-          ><label
-            >Конец уровня T<input
-              v-model.number="plan.endPercent"
-              type="number"
-              min="0.01"
+              min="1"
               max="100"
-              step="0.01" /></label
-          ><span>Пороги изменяются только в этом сценарии.</span>
+              step="1" /></label
+          ><button
+            type="button"
+            class="remove"
+            :aria-label="`Убрать результат ${i + 1}`"
+            @click="plans.splice(i, 1)"
+          >
+            <AppIcon name="close" />
+          </button>
+          <div
+            v-if="
+              entityType === 'players' && plan.levelId && plan.percent < 100
+            "
+            class="threshold-controls"
+          >
+            <label
+              >Лист-процент t<input
+                v-model.number="plan.listPercent"
+                type="number"
+                min="0.01"
+                max="99.99"
+                step="0.01" /></label
+            ><label
+              >Конец уровня T<input
+                v-model.number="plan.endPercent"
+                type="number"
+                min="0.01"
+                max="100"
+                step="0.01" /></label
+            ><span>Пороги изменяются только в этом сценарии.</span>
+          </div>
+          <p v-if="note(plan)" class="plan-note">{{ note(plan) }}</p>
         </div>
-        <p v-if="note(plan)" class="plan-note">{{ note(plan) }}</p>
+        <button
+          type="button"
+          class="add-more"
+          @click="plans.push({ key: nextKey++, levelId: '', percent: 100 })"
+        >
+          <AppIcon name="plus" />Ещё результат
+        </button>
       </div>
-      <button
-        type="button"
-        @click="plans.push({ key: nextKey++, levelId: '', percent: 100 })"
+      <aside v-if="result?.error" class="error" role="alert">
+        {{ result.error }}
+      </aside>
+      <aside
+        v-else-if="result?.value"
+        class="forecast-result grain"
+        aria-live="polite"
       >
-        <AppIcon name="plus" />Ещё результат
-      </button>
+        <h3>{{ planned ? "После пересчёта" : "Сейчас в рейтинге" }}</h3>
+        <div class="change">
+          <span>Место</span>
+          <div>
+            <template v-if="planned"
+              ><span>{{ rankLabel(result.value.before.rank) }}</span
+              ><AppIcon name="arrow" :size="20"
+            /></template>
+            <strong :key="String(result.value.after.rank)">{{
+              rankLabel(result.value.after.rank)
+            }}</strong>
+          </div>
+        </div>
+        <div class="change">
+          <span>Балл</span>
+          <div>
+            <template v-if="planned"
+              ><span>{{ formatScore(result.value.before.score) }}</span
+              ><AppIcon name="arrow" :size="20"
+            /></template>
+            <strong :key="result.value.after.score">{{
+              formatScore(result.value.after.score)
+            }}</strong>
+          </div>
+        </div>
+        <p>
+          Расчёт не меняет рекорды. Баллы остальных игроков зависят от новых
+          позиций уровней.
+        </p>
+      </aside>
     </div>
-    <p v-if="result?.error" class="error" role="alert">{{ result.error }}</p>
-    <template v-if="result?.value"
-      ><div class="forecast-result" aria-live="polite">
-        <div>
-          <span>Место сейчас → после</span
-          ><strong
-            >{{ rankLabel(result.value.before.rank) }} →
-            {{ rankLabel(result.value.after.rank) }}</strong
-          >
-        </div>
-        <div>
-          <span>Баллы сейчас → после</span
-          ><strong
-            >{{ formatScore(result.value.before.score) }} →
-            {{ formatScore(result.value.after.score) }}</strong
-          >
-        </div>
-      </div>
-      <p class="muted">
-        Сценарий не сохраняет рекорды. Остальные игроки сохраняют свои
-        достижения; их баллы пересчитываются при перестановке уровней.
-      </p>
+    <template v-if="result?.value && (planned || standalone)">
       <RatingBreakdown
         :rating="result.value.after"
         :levels="data?.levels"
         :show-formula="showFormula"
       />
       <div v-if="result.value.changes.length" class="list-impact">
-        <h3>Изменения СПб-листа: {{ result.value.changes.length }}</h3>
+        <h3>Изменения в листе · {{ result.value.changes.length }}</h3>
         <ul>
           <li v-for="change in transitions" :key="change.id">
-            <strong>{{ change.name }}</strong
-            >: {{ tierName(change.fromTier) }} → {{ tierName(change.toTier)
+            <strong>{{ change.name }}</strong> ·
+            {{ tierName(change.fromTier) }} → {{ tierName(change.toTier)
             }}<span v-if="change.to"> · #{{ change.to }}</span>
           </li>
         </ul>
-        <p v-if="!transitions.length">
-          Поменяются позиции уровней внутри текущих разделов.
-        </p>
+        <p v-if="!transitions.length">Позиции изменятся внутри разделов.</p>
       </div></template
     >
   </section>
 </template>
 <style scoped lang="scss">
-.threshold-controls {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-  align-items: end;
-  label {
-    flex: 1;
-    min-width: 140px;
-  }
-  span {
-    font-size: 13px;
-    color: var(--muted);
-  }
-}
 .forecast {
-  margin-top: 36px;
+  margin-top: var(--unit);
+  min-width: 0;
 }
-.forecast-heading h2 {
-  margin-bottom: 10px;
+.forecast.standalone {
+  margin-top: 22px;
 }
-.plan-editor {
-  padding: 24px;
-  margin-bottom: 24px;
-}
-.search {
+.forecast-heading {
   margin-bottom: 20px;
 }
+.forecast-heading h2 {
+  margin-bottom: 13px;
+}
+.forecast-heading p {
+  max-width: 70ch;
+  font-size: 16px;
+}
+.simulator {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  align-items: start;
+  gap: clamp(20px, 2.7vw, 39px);
+  margin-bottom: 36px;
+}
+.plan-editor {
+  display: grid;
+  gap: 20px;
+}
+
 .plan-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 120px auto;
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) 24% 40px;
+  gap: 12px;
   align-items: end;
-  margin-bottom: 16px;
-  label:first-child {
-    min-width: 0;
+  animation: focus-in 0.35s var(--ease);
+  &.district {
+    grid-template-columns: minmax(0, 1fr) 40px;
   }
-  > button {
-    padding: 13px;
+}
+.remove {
+  width: 40px;
+  height: 44px;
+  background: transparent;
+  padding: 0;
+  color: var(--muted);
+  &:hover {
+    background: var(--danger-soft);
+    color: var(--danger);
   }
-  .plan-note {
+}
+.threshold-controls {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 14px;
+  align-items: end;
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
+  animation: rise 0.37s var(--ease);
+  span {
     grid-column: 1/-1;
-    margin: 0;
-    color: var(--muted);
     font-size: 13px;
+    color: var(--muted);
   }
-  &:has(label:only-of-type) {
-    grid-template-columns: minmax(0, 1fr) auto;
+}
+.plan-note {
+  color: var(--warm);
+  font-size: 14px;
+  grid-column: 1/-1;
+}
+.add-more {
+  justify-self: start;
+  color: var(--on-ink);
+  background: var(--ink);
+  box-shadow: var(--lift);
+  &:hover {
+    transform: translateY(-2px);
+    background: color-mix(in srgb, var(--ink) 88%, var(--signal));
   }
 }
 .forecast-result {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px 60px;
-  margin: 26px 0;
-  div {
-    display: grid;
-    gap: 8px;
+  position: sticky;
+  top: 24px;
+  border-radius: var(--radius);
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 92% -18%, var(--sky), transparent 82%),
+    var(--surface);
+  padding: clamp(21px, 2.5vw, 36px);
+  box-shadow: var(--shadow), var(--glint);
+  h3 {
+    margin-bottom: 16px;
   }
-  span {
+  p {
+    font-size: 14px;
+    line-height: 1.44;
     color: var(--muted);
-    font-size: 13px;
+    margin-top: 17px;
+  }
+}
+.change {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+  > div {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    flex-wrap: wrap;
+    font: 525 19px var(--numeric);
+    letter-spacing: -0.045em;
+    color: var(--muted);
   }
   strong {
-    font-size: clamp(22px, 3vw, 36px);
-    letter-spacing: -0.04em;
+    font: 670 clamp(24px, 2.25vw, 35px)/1.2 var(--numeric);
+    color: var(--accent);
+    letter-spacing: -0.05em;
+    animation: focus-in 0.45s var(--ease);
   }
 }
 .list-impact {
-  margin-top: 24px;
-  padding: 20px;
-  border-left: 3px solid var(--accent);
-  background: var(--accent-soft);
+  margin-top: 34px;
+  h3 {
+    margin-bottom: 16px;
+  }
+  ul {
+    list-style: none;
+    padding: 0;
+  }
   li {
-    margin: 8px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px 14px;
+    flex-wrap: wrap;
+    padding: 13px 0;
+    border-top: 1px solid var(--line);
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+  li strong {
+    font-size: 17px;
+  }
+  p {
+    font-size: 15px;
+    color: var(--muted);
   }
 }
-@media (max-width: 540px) {
-  .plan-editor {
-    padding: 18px;
+:root[data-design="sails"] {
+  .forecast-result {
+    rotate: 1.3deg;
+    background: linear-gradient(133deg, var(--accent-soft), var(--surface) 92%);
   }
-  .plan-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+  .add-more {
+    padding-inline: 22px;
+  }
+}
+@media (min-width: 1000px) {
+  :root[data-design="sails"] .simulator {
+    grid-template-columns: 1fr 1.55fr;
+  }
+  :root[data-design="sails"] .forecast-result {
+    order: -1;
+  }
+}
+@media (max-width: 940px) {
+  .simulator {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .forecast-result {
+    position: relative;
+    top: auto;
+  }
+  :root[data-design="sails"] .forecast-result {
+    rotate: 0deg;
+  }
+}
+@media (max-width: 640px) {
+  .plan-editor {
+    padding: 16px;
+    gap: 15px;
+  }
+  .forecast-heading p {
+    font-size: 15px;
+  }
+  .plan-row,
+  .plan-row.district {
+    grid-template-columns: minmax(0, 1fr) 36px;
+    gap: 10px 5px;
+  }
+  .plan-row:not(.district) {
     label:first-child {
-      grid-column: 1/-1;
+      grid-column: 1/2;
+    }
+    .remove {
+      grid-column: 2;
+      grid-row: 1;
     }
     .percent {
-      width: 120px;
+      grid-column: 1/-1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
     }
-    > button {
-      justify-self: end;
+    .percent input {
+      width: 106px;
     }
+  }
+  .threshold-controls label {
+    font-size: 13px;
+  }
+  .threshold-controls input {
+    padding-inline: 8px;
+  }
+
+  .change > div {
+    gap: 8px;
+    font-size: 16px;
+  }
+  .forecast-result p {
+    font-size: 13px;
+  }
+  .simulator {
+    margin-bottom: 22px;
   }
 }
 </style>

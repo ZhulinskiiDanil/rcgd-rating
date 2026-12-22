@@ -17,7 +17,7 @@ const leaders = computed(
 const victors = computed(() =>
   Object.fromEntries(
     mainLevels.value
-      .slice(0, 3)
+      .slice(0, 6)
       .map((l) => [l.id, regionalFirstVictors(data.value!, l.id)]),
   ),
 );
@@ -38,429 +38,345 @@ const day = (stamp: string) =>
 useHead({ title: "СПб Demonlist — демоны Санкт-Петербурга" });
 </script>
 <template>
-  <section class="home">
-    <div v-if="error" class="error" role="alert">
-      Не удалось загрузить главную.
-      <button @click="refresh()">Повторить</button>
-    </div>
-    <div class="city">
-      <img
-        class="view"
-        src="/images/white-nights-neva.png"
-        alt=""
-        fetchpriority="high"
-      />
-      <div class="city-text">
-        <h1>Демонлист<br />Санкт-Петербурга</h1>
-        <p>Прохождения Geometry Dash в Петербурге и Ленобласти</p>
-        <div class="actions">
-          <NuxtLink to="/demonlist" class="button primary"
-            >Открыть лист <AppIcon name="arrow" :size="18"
-          /></NuxtLink>
-          <NuxtLink to="/forecast" class="projection"
-            >Рассчитать рейтинг</NuxtLink
+  <div class="home">
+    <CityPrologue />
+    <div class="wrap home-content">
+      <div v-if="error" class="error" role="alert">
+        Не удалось загрузить данные.
+        <button @click="refresh()">Повторить</button>
+      </div>
+      <HomepageHighlights :levels="mainLevels" :victors="victors" />
+      <div class="boards">
+        <section class="people" aria-labelledby="leaders-heading">
+          <header class="section-heading">
+            <h2 id="leaders-heading">Лидеры города</h2>
+            <NuxtLink class="text-link" to="/players"
+              >Все игроки <AppIcon name="diagonal" :size="17"
+            /></NuxtLink>
+          </header>
+          <ol class="leaders">
+            <li v-for="player in leaders" :key="player.id">
+              <NuxtLink :to="'/players/' + player.id">
+                <span class="place">{{ player.rank }}</span>
+                <UserAvatar :name="player.name" :url="player.avatar" />
+                <span class="name" :class="{ inactive: player.inactive }"
+                  >{{ player.name
+                  }}<small
+                    >{{ player.top[0]?.name }}
+                    {{
+                      player.top[0]?.kind === "progress"
+                        ? player.top[0].percent + "%"
+                        : ""
+                    }}</small
+                  ></span
+                >
+                <b class="score">{{ formatScore(player.score) }}</b>
+              </NuxtLink>
+            </li>
+          </ol>
+          <NuxtLink class="rules-link" to="/rules"
+            ><AppIcon name="book" :size="17" />Как считается рейтинг</NuxtLink
           >
-        </div>
+        </section>
+        <section class="updates" v-if="recent?.length">
+          <header class="section-heading">
+            <h2>Последние изменения</h2>
+            <NuxtLink class="text-link" to="/changelog"
+              >История <AppIcon name="diagonal" :size="17"
+            /></NuxtLink>
+          </header>
+          <NuxtLink
+            v-for="entry in recent.slice(0, 5)"
+            :key="entry.id"
+            class="update"
+            :to="
+              entry.entityId &&
+              data?.levels.some(
+                (l) => l.id === entry.entityId && l.status !== 'catalog',
+              )
+                ? '/levels/' + entry.entityId
+                : '/changelog'
+            "
+          >
+            <time :datetime="entry.createdAt">{{ day(entry.createdAt) }}</time
+            ><span>{{ entry.title }}</span>
+          </NuxtLink>
+        </section>
+        <section class="boroughs">
+          <header class="section-heading">
+            <h2>Районы</h2>
+            <NuxtLink class="text-link" to="/districts"
+              >Весь рейтинг <AppIcon name="diagonal" :size="17"
+            /></NuxtLink>
+          </header>
+          <ol class="territories">
+            <li v-for="d in districts" :key="d.id">
+              <NuxtLink :to="'/districts/' + d.id">
+                <span class="place">{{ d.rank }}</span
+                ><span class="name"
+                  >{{ d.name
+                  }}<small>{{
+                    d.region === "spb"
+                      ? "Санкт-Петербург"
+                      : "Ленинградская область"
+                  }}</small></span
+                >
+                <b class="score">{{ formatScore(d.score) }}</b>
+              </NuxtLink>
+            </li>
+          </ol>
+        </section>
+      </div>
+      <div class="source">
+        <SourceStatus :sync="data?.sync ?? null" /><NuxtLink to="/rules#sources"
+          >Источники данных</NuxtLink
+        >
       </div>
     </div>
-    <div class="boards">
-      <HomepageHighlights :levels="mainLevels" :victors="victors" />
-      <section aria-labelledby="leaders-heading">
-        <header class="board-title">
-          <h2 id="leaders-heading">Лидеры города</h2>
-          <NuxtLink to="/players"
-            >Все игроки <AppIcon name="chevron" :size="16"
-          /></NuxtLink>
-        </header>
-        <ol class="leaders">
-          <li v-for="player in leaders" :key="player.id">
-            <NuxtLink :to="'/players/' + player.id">
-              <span class="place">{{ player.rank }}</span>
-              <UserAvatar :name="player.name" :url="player.avatar" />
-              <span class="name" :class="{ inactive: player.inactive }"
-                >{{ player.name
-                }}<small
-                  >{{ player.top[0]?.name }}
-                  {{
-                    player.top[0]?.kind === "progress"
-                      ? player.top[0].percent + "%"
-                      : ""
-                  }}</small
-                ></span
-              >
-              <b class="score">{{ formatScore(player.score) }}</b>
-            </NuxtLink>
-          </li>
-        </ol>
-        <NuxtLink class="rules-link" to="/rules"
-          ><AppIcon name="book" :size="17" />Как считается рейтинг</NuxtLink
-        >
-      </section>
-      <section class="updates" v-if="recent?.length">
-        <header class="board-title">
-          <h2>Последние изменения</h2>
-          <NuxtLink to="/changelog"
-            >История <AppIcon name="chevron" :size="16"
-          /></NuxtLink>
-        </header>
-        <NuxtLink
-          v-for="entry in recent.slice(0, 5)"
-          :key="entry.id"
-          class="update"
-          :to="
-            entry.entityId &&
-            data?.levels.some(
-              (l) => l.id === entry.entityId && l.status !== 'catalog',
-            )
-              ? '/levels/' + entry.entityId
-              : '/changelog'
-          "
-        >
-          <time :datetime="entry.createdAt">{{ day(entry.createdAt) }}</time
-          ><span>{{ entry.title }}</span>
-        </NuxtLink>
-      </section>
-      <section>
-        <header class="board-title">
-          <h2>Районы</h2>
-          <NuxtLink to="/districts"
-            >Весь рейтинг <AppIcon name="chevron" :size="16"
-          /></NuxtLink>
-        </header>
-        <ol class="territories">
-          <li v-for="d in districts" :key="d.id">
-            <NuxtLink :to="'/districts/' + d.id">
-              <span class="place">{{ d.rank }}</span
-              ><span class="name"
-                >{{ d.name
-                }}<small>{{
-                  d.region === "spb"
-                    ? "Санкт-Петербург"
-                    : "Ленинградская область"
-                }}</small></span
-              >
-              <b class="score">{{ formatScore(d.score) }}</b>
-            </NuxtLink>
-          </li>
-        </ol>
-      </section>
-    </div>
-    <div class="source">
-      <SourceStatus :sync="data?.sync ?? null" /><NuxtLink to="/rules#sources"
-        >Источники данных</NuxtLink
-      >
-    </div>
-  </section>
+  </div>
 </template>
 <style scoped lang="scss">
-.city {
+.home-content {
   position: relative;
-  isolation: isolate;
-  background: #09192a;
-  color: #fff;
-  overflow: hidden;
-  border-radius: 12px;
-}
-.view,
-.city::after {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 72% 58%;
-  z-index: -2;
-}
-.view {
-  filter: saturate(0.91) brightness(0.88) contrast(1.25);
-}
-.city::after {
-  content: "";
-  background:
-    linear-gradient(
-      90deg,
-      #081b2ff7 0%,
-      #0a1e35e8 25%,
-      #112a427a 55%,
-      #172b430b 85%
-    ),
-    linear-gradient(0deg, #0717264d, transparent 58%);
-  z-index: -1;
-}
-.city-text {
-  padding: clamp(24px, 3.3vw, 50px);
-}
-.city h1 {
-  font-size: clamp(40px, 4.55vw, 68px);
-  font-weight: 600;
-  letter-spacing: -0.05em;
-  line-height: 1.03;
-  margin: 0;
-  text-wrap: balance;
-}
-.city p {
-  margin: 16px 0 26px;
-  color: #e3edf7;
-  font-size: clamp(14px, 1.2vw, 17px);
-}
-.actions,
-.projection,
-.rules-link,
-.source,
-.board-title a {
-  display: flex;
-  align-items: center;
-}
-.actions {
-  gap: 24px;
-  flex-wrap: wrap;
-}
-.actions .button.primary {
-  color: #122031;
-  background: #f3c58b;
-  border-color: #f3c58b;
-  padding: 12px 19px;
-  font-size: 15px;
-}
-.actions .button.primary:hover {
-  background: #ffdaa9;
-}
-.projection {
-  font-size: 15px;
-  color: #fff;
-  border-bottom: 1px solid #ffffff80;
-}
-.projection:hover {
-  border-color: currentColor;
 }
 .boards {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(335px, 1fr);
-  gap: 42px clamp(32px, 4vw, 62px);
-  margin: 38px 0;
+  grid-template-columns: 1.04fr 1fr;
+  gap: clamp(36px, 6.6vw, 108px);
+  row-gap: var(--unit);
+  margin-top: var(--unit);
 }
-.boards > section {
+.section-heading {
+  margin-bottom: 20px;
+  align-items: baseline;
+}
+.people,
+.boroughs {
   min-width: 0;
 }
-.boards :deep(.board-title) {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 0 18px;
+.boroughs {
+  grid-column: 2;
+  grid-row: 1;
 }
-.boards :deep(.board-title h2) {
-  margin: 0;
-  font-size: clamp(21px, 1.8vw, 27px);
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.035em;
-}
-.boards :deep(.board-title a),
-.source a,
-.rules-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--accent);
-  font-size: 14px;
-  white-space: nowrap;
-}
-.boards :deep(.board-title a:hover),
-.rules-link:hover,
-.source a:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-ol {
+.boards ol {
   list-style: none;
   padding: 0;
-  margin: 0;
 }
-li a,
-.update {
+.boards li a {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 12px 2px;
-  border-bottom: 1px solid var(--line);
-  font-size: 16px;
-  min-width: 0;
-  line-height: 1.4;
+  padding: 13px 10px 13px 0;
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 1px -6px 1px -7px;
+    border-radius: var(--radius-sm);
+    z-index: -1;
+    transition:
+      background 0.3s,
+      box-shadow 0.3s;
+  }
+  &:hover::before {
+    background: var(--surface);
+    box-shadow: var(--lift);
+  }
 }
-li:first-child a,
-.board-title + .update {
+.boards li + li {
   border-top: 1px solid var(--line);
 }
-li :deep(img) {
-  width: 44px;
-  height: 44px;
+.boards .place {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 15px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  object-fit: cover;
+  font-weight: 550;
 }
-.leaders li a {
-  min-height: clamp(68px, 5.25vw, 80px);
+.boards li:first-child .place {
+  color: #783e05;
+  background: linear-gradient(130deg, #fff1bc, #ffc56e);
+  box-shadow: inset 0 1px 2px #fff9;
+}
+.boards li:nth-child(2) .place {
+  background: var(--surface-raised);
+  color: var(--silver);
+}
+.boards li:nth-child(3) .place {
+  background: color-mix(in srgb, var(--bronze) 11%, var(--surface));
+  color: var(--bronze);
+}
+.boards img {
+  width: 46px;
+  height: 46px;
 }
 .name {
-  flex: 1;
   min-width: 0;
-  font-weight: 600;
+  flex: 1;
+  font-size: 18px;
+  font-weight: 625;
+  line-height: 1.26;
+  letter-spacing: -0.036em;
   overflow-wrap: anywhere;
 }
 .name small {
   display: block;
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 400;
+  font-size: 14px;
+  font-weight: 455;
+  letter-spacing: -0.02em;
   margin-top: 3px;
 }
-.place {
-  width: 24px;
-  font-weight: 600;
-  font-size: 17px;
-  text-align: center;
-  color: var(--muted);
-}
-li:first-child .place {
-  color: var(--warm);
-}
 .score {
-  font-size: 18px;
-  letter-spacing: -0.025em;
-  font-weight: 600;
+  font-size: 19px;
+  font-weight: 615;
 }
 .rules-link {
-  margin-top: 20px;
-  gap: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 15px;
+  margin-top: 21px;
 }
-.territories li a {
-  padding: 10px 0;
+.rules-link:hover {
+  color: var(--accent);
+}
+.updates {
+  grid-column: 1/-1;
 }
 .update {
-  align-items: baseline;
-  padding: 18px 0;
-  line-height: 1.5;
+  display: grid;
+  grid-template-columns: 85px 1fr;
+  gap: 10px;
+  padding-block: 19px;
+  font-size: 17px;
+  font-weight: 535;
+  line-height: 1.45;
   overflow-wrap: anywhere;
-}
-time {
-  font-size: 14px;
-  color: var(--muted);
-  min-width: 72px;
-}
-.source {
-  border-top: 1px solid var(--line);
-  padding-top: 20px;
-  justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
-}
-@media (min-width: 621px) and (max-width: 949px) {
-  .city::after {
-    background: linear-gradient(
-      90deg,
-      #081b2ff7 0%,
-      #091e35e8 34%,
-      #102b449c 62%,
-      transparent 99%
-    );
+  & + .update {
+    border-top: 1px solid var(--line);
   }
-}
-@media (max-width: 949px) {
-  .boards {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 32px;
-  }
-  .city h1 {
-    font-size: clamp(32px, 5.4vw, 50px);
-  }
-}
-@media (max-width: 620px) {
-  .city {
-    display: flex;
-    align-items: flex-end;
-    min-height: 355px;
-  }
-  .view {
-    object-position: 85% 50%;
-    height: 72%;
-    mask-image: linear-gradient(black 58%, transparent);
-  }
-  .city::after {
-    background: linear-gradient(
-      0deg,
-      #081b2f 0%,
-      #081b2ffa 24%,
-      #081b2f7a 58%,
-      transparent 90%
-    );
-  }
-  .city-text {
-    padding: 22px 18px;
-  }
-  .city h1 {
-    font-size: clamp(24px, 7.8vw, 40px);
-  }
-  .city p {
-    font-size: 14px;
-    line-height: 1.4;
-    margin: 11px 0 18px;
-    max-width: 320px;
-  }
-  .actions {
-    gap: 14px;
-  }
-  .actions .button.primary {
-    padding: 11px 13px;
-    font-size: 14px;
-    gap: 6px;
-  }
-  .projection {
-    font-size: 13px;
-  }
-  .boards {
-    margin: 28px 0;
-  }
-  .boards :deep(.board-title h2) {
-    font-size: 20px;
-  }
-  .boards :deep(.board-title a) {
-    font-size: 13px;
-  }
-  .boards :deep(.board-title) {
-    gap: 6px;
-    margin-bottom: 14px;
-  }
-  li a {
-    gap: 10px;
-  }
-  .score {
-    font-size: 16px;
-  }
-  li :deep(img) {
-    width: 40px;
-    height: 40px;
-  }
-  .name {
-    font-size: 15px;
-  }
-  .update {
-    gap: 10px;
-    font-size: 14px;
+  &:hover {
+    color: var(--accent);
   }
   time {
-    font-size: 12px;
-    min-width: 53px;
+    font: 500 14px/1.65 var(--ui);
+    color: var(--muted);
+    white-space: nowrap;
   }
 }
-@media (max-width: 374px) {
-  .actions .button.primary svg {
-    display: none;
+.source {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  justify-content: space-between;
+  margin-top: 48px;
+  > a {
+    color: var(--muted);
+    font-size: 14px;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-color: var(--line);
   }
-  .actions {
+  > a:hover {
+    color: var(--text);
+  }
+}
+:root[data-design="sails"] {
+  .boards {
+    grid-template-columns: 1.13fr 1fr;
+    gap: clamp(24px, 4vw, 70px);
+  }
+  .people {
+    padding: clamp(22px, 2.4vw, 40px);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    border-radius: var(--radius);
+    align-self: start;
+  }
+  .boroughs {
+    align-self: center;
+  }
+  .boards li:first-child .place {
+    transform: rotate(-8deg);
+  }
+  .updates {
+    margin-top: 22px;
+  }
+}
+@media (max-width: 980px) {
+  .boards {
+    column-gap: 5vw;
+  }
+  .boards li a {
     gap: 10px;
   }
-  .projection {
-    font-size: 12px;
+  .section-heading {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .section-heading h2 {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 760px) {
+  .boards,
+  :root[data-design="sails"] .boards {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--unit);
+  }
+  .section-heading h2 {
+    flex-basis: auto;
+  }
+  .section-heading {
+    align-items: center;
+  }
+  .boroughs {
+    grid-column: auto;
+    grid-row: 2;
+  }
+  .update {
+    grid-template-columns: 56px 1fr;
+    font-size: 15px;
+    padding-block: 15px;
+    time {
+      font-size: 12px;
+    }
+  }
+  .boards li a {
+    gap: 10px;
+    padding: 12px 0;
+  }
+  .boards .place {
+    font-size: 14px;
+    width: 27px;
+    height: 27px;
+  }
+  .boards img {
+    width: 39px;
+    height: 39px;
+  }
+  .score,
+  .name {
+    font-size: 16px;
+  }
+  .name small {
+    font-size: 13px;
+  }
+  .source {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  :root[data-design="sails"] .people {
+    padding: 18px;
+    margin-inline: -7px;
   }
 }
 </style>

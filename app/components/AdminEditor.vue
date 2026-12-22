@@ -92,7 +92,11 @@ function saved() {
 function cellValue(row: Record<string, unknown>, key: string) {
   const value = row[key];
   if (key === "permissions" && row.headAdmin) return "Полный доступ";
-  if (["active", "reviewNeeded", "headAdmin", "disabled"].includes(key))
+  if (
+    ["active", "reviewNeeded", "headAdmin", "seniorAdmin", "disabled"].includes(
+      key,
+    )
+  )
     return value ? "Да" : "Нет";
   if (key === "status")
     return (
@@ -126,11 +130,11 @@ function cellValue(row: Record<string, unknown>, key: string) {
           type="search"
           placeholder="Поиск по записям"
       /></label>
-      <label v-if="restorable"
+      <label v-if="restorable" class="removed-filter"
         ><input v-model="deleted" type="checkbox" /> Удалённые</label
       >
-      <span class="record-count"
-        >Найдено: <b>{{ filtered.length }}</b></span
+      <span class="record-count" aria-live="polite"
+        >Найдено <b>{{ filtered.length }}</b></span
       >
       <button
         v-if="allowCreate !== false"
@@ -156,7 +160,7 @@ function cellValue(row: Record<string, unknown>, key: string) {
         @busy="formBusy = $event"
       />
     </div>
-    <div class="table-wrap panel">
+    <div class="table-wrap panel" :data-resource="resource">
       <table>
         <thead>
           <tr>
@@ -173,6 +177,8 @@ function cellValue(row: Record<string, unknown>, key: string) {
             <td
               v-for="c in columns"
               :key="c.key"
+              :data-label="c.label"
+              :data-field="c.key"
               :class="{
                 'id-cell': c.key === 'id' || c.key.endsWith('Id'),
                 'name-cell': [
@@ -285,7 +291,19 @@ function cellValue(row: Record<string, unknown>, key: string) {
 </template>
 <style scoped lang="scss">
 .editor {
+  container: editor / inline-size;
   min-width: 0;
+}
+.removed-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  cursor: pointer;
+  color: var(--muted);
+  &:has(:checked) {
+    color: var(--text);
+  }
 }
 .editor-toolbar {
   display: flex;
@@ -299,15 +317,12 @@ function cellValue(row: Record<string, unknown>, key: string) {
   flex: 0 1 340px;
   min-width: 180px;
   > svg {
-    position: absolute;
-    left: 13px;
-    top: 50%;
-    transform: translateY(-50%);
+    flex: none;
     color: var(--muted);
     pointer-events: none;
   }
   input {
-    padding-left: 40px;
+    padding-left: 0;
     width: 100%;
     min-height: 42px;
     font-size: 14px;
@@ -344,8 +359,8 @@ function cellValue(row: Record<string, unknown>, key: string) {
   line-height: 1.6;
   padding: 12px 15px;
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  box-shadow: var(--glint), var(--lift);
+  border-radius: var(--control);
   &.success {
     display: flex;
     gap: 9px;
@@ -357,25 +372,27 @@ function cellValue(row: Record<string, unknown>, key: string) {
   scroll-margin-top: 110px;
 }
 .table-wrap {
+  padding: 4px 12px;
+  font-variant-numeric: tabular-nums;
   overflow-x: auto;
 }
 table {
-  min-width: 720px;
+  min-width: 0;
   font-size: 14px;
 }
 th {
-  font-size: 14px;
-  font-weight: 500;
-  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 565;
+  white-space: normal;
 }
 td {
   max-width: 260px;
   overflow-wrap: anywhere;
-  line-height: 1.65;
+  line-height: 1.4;
 }
 th,
 td {
-  padding: 18px 20px;
+  padding: 13px clamp(8px, 1.3cqw, 17px);
 }
 .id-cell {
   white-space: nowrap;
@@ -387,7 +404,13 @@ td {
 }
 .name-cell {
   color: var(--text);
-  font-weight: 500;
+  font-weight: 650;
+}
+td[data-field="status"],
+td[data-label="t / T"],
+td[data-label="t/T"] {
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 .editing-row {
   background: var(--accent-soft);
@@ -403,23 +426,30 @@ td {
   text-align: right;
 }
 .action-cell {
-  width: 1%;
+  width: 218px;
   > div {
     display: flex;
     justify-content: flex-end;
-    gap: 7px;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
   }
   button {
     white-space: nowrap;
     font-size: 14px;
     padding: 6px 10px;
-    background: transparent;
+    color: var(--accent);
+    background: var(--accent-soft);
     &:hover {
-      background: var(--surface-raised);
+      background: var(--ink);
+      color: var(--on-ink);
     }
   }
-  .delete-button {
-    color: var(--danger);
+  :deep(.delete-action button) {
+    background: transparent;
+    &:hover {
+      background: var(--danger-soft);
+    }
   }
 }
 .empty-table {
@@ -472,18 +502,152 @@ td {
     transform: rotate(180deg);
   }
 }
-@media (max-width: 600px) {
-  .editor-toolbar {
-    gap: 12px;
+
+@container editor (max-width: 790px) {
+  .search-field {
+    flex: 1 1 235px;
+    min-width: min(100%, 160px);
   }
+  .editor-toolbar {
+    gap: 9px 14px;
+  }
+}
+@container editor (max-width: 710px) {
+  .table-wrap {
+    padding: 0 18px;
+    table,
+    tbody {
+      display: block;
+    }
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    tbody tr {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      padding: 18px 0 15px;
+      gap: 11px 14px;
+      &:not(:last-child) {
+        border-bottom: 1px solid var(--line);
+      }
+      &:hover {
+        background: transparent;
+      }
+    }
+    tr.editing-row:before {
+      content: "";
+      position: absolute;
+      inset: 20px auto 20px -17px;
+      border-left: 3px solid var(--accent);
+    }
+    td {
+      width: auto;
+      min-width: 0;
+      max-width: none;
+      padding: 0;
+      border: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.28;
+    }
+    td[data-field]:before {
+      display: block;
+      content: attr(data-label);
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--muted);
+      font-weight: 480;
+      margin-bottom: 3px;
+    }
+    td[data-field="id"] {
+      position: absolute;
+      right: 0;
+      top: 21px;
+      font-size: 12px;
+    }
+    td[data-field="id"]:before {
+      content: "ID ";
+      display: inline;
+    }
+    td:nth-child(2) {
+      font-size: 18px;
+      letter-spacing: -0.03em;
+      font-weight: 650;
+      order: -1;
+      grid-column: 1/-1;
+      padding-right: 78px;
+    }
+    td:nth-child(2):before {
+      display: none;
+    }
+    td[data-field="title"],
+    td[data-field="permissions"],
+    td[data-field="districtName"],
+    td[data-field="creator"],
+    td[data-field="levelName"],
+    td[data-field="createdAt"] {
+      grid-column: 1/-1;
+    }
+    .action-cell,
+    .empty-table {
+      grid-column: 1/-1;
+    }
+    .action-cell > div {
+      justify-content: flex-start;
+      gap: 7px;
+    }
+    .action-cell :deep(.delete-action button) {
+      min-height: 40px;
+      white-space: normal;
+      text-align: left;
+    }
+    .action-cell button {
+      padding-inline: 15px;
+    }
+  }
+}
+@container editor (max-width: 555px) {
   .search-field {
     flex-basis: 100%;
   }
+  .pagination {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
   .record-count {
-    margin-right: auto;
+    font-size: 13px;
   }
   .add-button {
-    margin-left: 0;
+    padding-inline: 12px;
+  }
+  .table-wrap tbody tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .table-wrap[data-resource="levels"] tbody tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .table-wrap[data-resource="levels"] td[data-field="status"] {
+    grid-column: span 2;
+  }
+  .editor-toolbar {
+    margin-bottom: 13px;
+  }
+}
+@container editor (max-width: 355px) {
+  .editor-toolbar {
+    gap: 6px 11px;
+  }
+  .record-count {
+    order: 3;
+    flex: 1 0 100%;
+  }
+  .table-wrap {
+    padding: 0 15px;
   }
 }
 </style>

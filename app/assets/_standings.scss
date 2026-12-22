@@ -1,0 +1,538 @@
+.standings {
+  .parameters,
+  .subset {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px 18px;
+    margin-bottom: 20px;
+  }
+  .parameters .filters {
+    min-width: 0;
+    gap: 12px;
+    flex-wrap: nowrap;
+  }
+  .parameters .search-field {
+    width: clamp(210px, 21vw, 290px);
+    min-width: 0;
+  }
+  .switch-filter {
+    width: clamp(166px, 16vw, 216px);
+  }
+
+  .subset {
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .subset button {
+    flex-shrink: 0;
+  }
+  .leaderboard {
+    border-radius: var(--radius);
+    background: var(--surface);
+    padding: 10px clamp(16px, 1.9vw, 28px);
+    box-shadow: var(--glint), var(--shadow);
+    overflow: hidden;
+  }
+  .leaderboard .table-wrap {
+    border-radius: 15px;
+  }
+  .ranking-footnote {
+    font-size: 15px;
+    color: var(--muted);
+    margin: 23px 4px 0;
+  }
+  .ranking-footnote a {
+    margin-left: 8px;
+  }
+  table {
+    width: 100%;
+    border-spacing: 0;
+    border-collapse: separate;
+  }
+  th,
+  td {
+    padding: 16px 13px;
+    line-height: 1.35;
+  }
+  th {
+    font-size: 14px;
+  }
+  th:first-child,
+  td:first-child {
+    text-align: center;
+    width: 75px;
+  }
+  th:last-child,
+  td:last-child {
+    text-align: right;
+    width: 112px;
+  }
+  td:nth-child(2) {
+    width: 30%;
+  }
+  td:nth-child(3) {
+    width: 26%;
+  }
+  td {
+    font-weight: 450;
+  }
+  td a:hover {
+    color: var(--accent);
+  }
+  td a {
+    font-weight: 555;
+  }
+  .total {
+    margin-left: 6px;
+    color: var(--accent);
+    font-family: var(--numeric);
+  }
+  .score {
+    font-size: 20px;
+    font-weight: 625;
+    white-space: nowrap;
+    letter-spacing: -0.04em;
+  }
+  .rank {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 35px;
+    height: 35px;
+    border-radius: 50%;
+    font-size: 16px;
+    font-weight: 545;
+    color: var(--muted);
+    &.rank-1,
+    &.rank-2,
+    &.rank-3 {
+      box-shadow:
+        inset 0 1px 2px #ffffff80,
+        inset 0 -2px 3px #2014030c,
+        0 4px 8px -3px rgb(var(--umber) / 0.1);
+      font-weight: 685;
+    }
+    &.rank-1 {
+      color: #5f340e;
+      background: linear-gradient(141deg, #fff1ad, #f7b347);
+    }
+    &.rank-2 {
+      color: #344354;
+      background: linear-gradient(141deg, #f9f8f6, #c1ccda);
+    }
+    &.rank-3 {
+      color: #6e3116;
+      background: linear-gradient(141deg, #ffdaba, #df995e);
+    }
+  }
+  .entity-name,
+  .player-link,
+  .district-link,
+  .best-result {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 10px;
+    overflow-wrap: anywhere;
+  }
+  .entity-name,
+  .best-result {
+    flex-wrap: wrap;
+  }
+  .player-link,
+  .areas a.district-link,
+  .areas .district-name {
+    font: var(--weight) clamp(17px, 1.46vw, 21px)/1.25 var(--heading);
+    letter-spacing: -0.039em;
+    gap: 13px;
+  }
+  .player-link img {
+    width: 44px;
+    height: 44px;
+    transition: scale 0.36s var(--spring);
+  }
+  .player-link:hover img {
+    scale: 1.065;
+  }
+  .inactive-player .player-link span {
+    color: var(--muted);
+  }
+  .unassigned,
+  .role-label,
+  .region-label {
+    color: var(--muted);
+  }
+  .role-label {
+    font-size: 12px;
+    font-weight: 530;
+  }
+  .percent {
+    color: var(--success);
+    font-size: 13px;
+    font-weight: 540;
+  }
+  .progress {
+    color: var(--water);
+  }
+  .areas {
+    td:nth-child(3) {
+      width: 22%;
+    }
+    .district-link svg {
+      opacity: 0.55;
+    }
+    td .completion-list-items {
+      display: flex;
+      gap: 5px 12px;
+      flex-wrap: wrap;
+      justify-content: end;
+      font-size: 12px;
+    }
+    .completion-lists {
+      margin-top: 5px;
+    }
+    .district-name {
+      color: var(--muted);
+    }
+    .number-col {
+      text-align: right;
+    }
+    .empty-rating {
+      white-space: normal;
+      font: 450 14px/1.26 var(--ui);
+      color: var(--muted);
+      letter-spacing: -0.02em;
+      display: inline-block;
+    }
+  }
+  .empty-state h2 {
+    color: var(--text);
+    font-size: 26px;
+    margin: 12px 0;
+  }
+  .empty-state button {
+    margin-top: 14px;
+  }
+}
+:root[data-design="sails"] .standings {
+  .rank {
+    border-radius: 13px;
+  }
+  .rank-1,
+  .rank-3 {
+    rotate: -7deg;
+  }
+  .rank-2 {
+    rotate: 6deg;
+  }
+  .player-link img {
+    border-radius: 16px;
+    rotate: -3deg;
+  }
+  .player-link:hover img {
+    rotate: 3deg;
+  }
+  .residents tr.podium:first-child td {
+    background: color-mix(in srgb, #ffad44 11%, transparent);
+  }
+  .residents tr.podium:first-child td:first-child {
+    border-radius: 19px 0 0 19px;
+  }
+  .residents tr.podium:first-child td:last-child {
+    border-radius: 0 19px 19px 0;
+  }
+}
+@media (max-width: 1070px) {
+  .standings {
+    .players-tools {
+      flex-wrap: wrap;
+    }
+    .players-tools .filters {
+      flex: 1;
+    }
+    .parameters .search-field {
+      flex: 1;
+      width: auto;
+      min-width: 180px;
+    }
+    .switch-filter {
+      width: clamp(153px, 17vw, 187px);
+    }
+    td,
+    th {
+      padding: 14px 8px;
+    }
+    th:first-child,
+    td:first-child {
+      width: 58px;
+    }
+    th:last-child,
+    td:last-child {
+      width: 80px;
+    }
+    .player-link {
+      gap: 9px;
+    }
+  }
+}
+@media (max-width: 940px) {
+  .standings {
+    .players-tools,
+    .district-tools {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .ranking-tabs {
+      align-self: start;
+    }
+    .switch-filter {
+      width: 26%;
+    }
+    .district-tools .filters {
+      justify-content: space-between;
+    }
+    .district-tools .switch-filter {
+      width: min(44%, 280px);
+    }
+    .leaderboard {
+      padding: 9px 14px;
+    }
+    td:nth-child(2) {
+      width: 28%;
+    }
+    td:nth-child(3) {
+      width: 23%;
+    }
+    .areas .number-col {
+      font-size: 14px;
+    }
+    .areas .score {
+      font-size: 17px;
+    }
+  }
+}
+@media (max-width: 780px) {
+  .standings {
+    .parameters .ranking-tabs {
+      width: 100%;
+    }
+    .parameters .ranking-tabs a {
+      flex: 1;
+    }
+    .players-tools .filters {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .players-tools .search-field {
+      grid-column: 1/-1;
+    }
+    .players-tools .switch-filter {
+      width: 100%;
+    }
+
+    .district-tools .filters {
+      gap: 8px;
+      align-items: center;
+    }
+    .district-tools .mode {
+      margin-left: auto;
+    }
+    .mode button {
+      padding: 7px 10px;
+    }
+    .leaderboard {
+      padding: 4px 16px;
+    }
+    .subset {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    table,
+    thead,
+    tbody,
+    tr,
+    th,
+    td {
+      display: block;
+    }
+    thead tr {
+      display: grid;
+      grid-template-columns: 41px minmax(0, 1fr) max-content;
+      gap: 8px;
+      align-items: center;
+      border-bottom: 1px solid var(--line);
+    }
+    th {
+      font-size: 12px;
+    }
+    th:first-child,
+    td:first-child,
+    th:last-child,
+    td:last-child,
+    td:nth-child(2),
+    td:nth-child(3),
+    .areas td:nth-child(3) {
+      width: auto;
+    }
+    th:not(:nth-child(-n + 2), :last-child) {
+      display: none;
+    }
+    th,
+    td {
+      padding: 0;
+      text-align: left;
+      border: 0;
+    }
+    th {
+      padding-block: 14px;
+    }
+    tbody tr {
+      position: relative;
+      display: grid;
+      grid-template-columns: 41px minmax(0, 1fr) auto;
+      grid-template-areas: "place name points" "place district district" "place best best";
+      gap: 5px 8px;
+      align-items: center;
+      padding: 15px 0;
+    }
+    tbody tr + tr {
+      border-top: 1px solid var(--line);
+    }
+    tbody td:first-child {
+      grid-area: place;
+      align-self: start;
+    }
+    td:nth-child(2) {
+      grid-area: name;
+    }
+    td:nth-child(3) {
+      grid-area: district;
+    }
+    td:nth-child(4) {
+      grid-area: best;
+    }
+    .player-link {
+      font-size: 17px;
+    }
+    .entity-name {
+      gap: 6px;
+    }
+    .player-link img {
+      width: 34px;
+      height: 34px;
+    }
+    .residents td:nth-child(3),
+    .residents td:nth-child(4) {
+      padding-left: 43px;
+      font-size: 13px;
+    }
+    .score {
+      grid-area: points;
+      font-size: 18px;
+    }
+    .district-link,
+    .best-result,
+    .unassigned,
+    .region-label {
+      font-size: 13px;
+    }
+    .residents td .district-link {
+      color: var(--muted);
+      font-weight: 455;
+    }
+    .best-result {
+      gap: 5px 8px;
+    }
+    .areas {
+      tbody tr {
+        grid-template-areas: "place name points" "place district district" "place players players" "place count count";
+      }
+      td:nth-child(4) {
+        grid-area: players;
+      }
+      td:nth-child(5) {
+        grid-area: count;
+      }
+      td:nth-child(4)::before {
+        content: "Игроков ";
+        font-weight: 470;
+      }
+      td:nth-child(5)::before {
+        content: "Прохождений ";
+        font-weight: 470;
+      }
+      .number-col:not(.score) {
+        font-size: 13px;
+        text-align: left;
+      }
+      .empty-rating {
+        max-width: 82px;
+        font-size: 12px;
+      }
+      .district-link svg {
+        display: none;
+      }
+      .district-name,
+      .district-link {
+        min-height: 34px;
+        display: inline-flex;
+        align-items: center;
+      }
+      td .completion-list-items {
+        justify-content: start;
+        gap: 3px 8px;
+      }
+    }
+    .ranking-footnote {
+      font-size: 14px;
+      margin: 17px 0 0;
+      a {
+        margin: 8px 0 0;
+      }
+    }
+  }
+  :root[data-design="sails"] .standings .residents tr.podium:first-child td {
+    background: none;
+  }
+}
+@media (max-width: 430px) {
+  .standings {
+    .parameters .mode svg {
+      display: none;
+    }
+    .mode button {
+      font-size: 13px;
+      padding: 8px;
+    }
+    .district-tools .switch-filter {
+      flex: 1;
+      width: auto;
+    }
+
+    .leaderboard {
+      padding-inline: 10px;
+    }
+    tbody tr,
+    thead tr {
+      grid-template-columns: 35px minmax(0, 1fr) auto;
+      column-gap: 5px;
+    }
+    .rank {
+      min-width: 31px;
+      height: 31px;
+      font-size: 14px;
+    }
+    .score {
+      font-size: 17px;
+    }
+    .residents td:nth-child(4) {
+      padding-left: 0;
+      margin-top: 3px;
+    }
+    .residents td:nth-child(3) {
+      padding-left: 0;
+    }
+  }
+}

@@ -101,6 +101,15 @@ const hasProfile = computed(
 const completedDistricts = computed(
   () => props.districts.filter((item) => item.completionCount > 0).length,
 );
+const featured = computed(() =>
+  mapped.value
+    .filter(
+      (area) =>
+        area.district?.rank != null && area.district.completionCount > 0,
+    )
+    .sort((a, b) => a.district!.rank! - b.district!.rank!)
+    .slice(0, 3),
+);
 const zoom = computed(() => (data.value?.viewBox[2] ?? 1000) / view.value[2]);
 const regionName = (region: "spb" | "lo") =>
   region === "spb" ? "Санкт-Петербург" : "Ленинградская область";
@@ -135,10 +144,19 @@ function choose(id: number | null, focus = false) {
   if (feature?.district) emit("select", feature.district.id);
   if (focus && feature) fit(feature.bounds);
 }
-function selectFromList(event: Event) {
-  const value = (event.target as HTMLSelectElement).value;
-  choose(value ? Number(value) : null, true);
-}
+const districtOptions = computed(() => [
+  { value: null, label: "Все районы", icon: "map" },
+  ...(["spb", "lo"] as const).flatMap((region) =>
+    mapped.value
+      .filter((f) => f.region === region)
+      .map((f) => ({
+        label: f.name,
+        value: f.osmId,
+        group: regionName(region),
+        hint: f.district?.rank ? "#" + f.district.rank : "",
+      })),
+  ),
+]);
 function pointerDown(event: PointerEvent) {
   if (props.staticView || event.button !== 0 || pointer || !svg.value) return;
   const rectangle = svg.value.getBoundingClientRect();
@@ -226,15 +244,6 @@ function keyboard(event: KeyboardEvent) {
     :class="{ 'static-map': staticView }"
     aria-label="Карта районов Санкт-Петербурга и Ленинградской области"
   >
-    <div v-if="!staticView" class="map-heading">
-      <div>
-        <h2>На карте</h2>
-        <p>Выберите район, чтобы увидеть его место и лучшие прохождения.</p>
-      </div>
-      <span class="map-total"
-        >{{ completedDistricts }} районов в текущем рейтинге</span
-      >
-    </div>
     <div v-if="!error && !data" class="map-pending" role="status">
       Загружаем карту районов…
     </div>
@@ -250,7 +259,7 @@ function keyboard(event: KeyboardEvent) {
           <div>
             <button type="button" @click="reset">Весь регион</button
             ><button type="button" @click="fit(data.cityBounds)">
-              Петербург крупнее
+              Петербург
             </button>
           </div>
           <div class="zoom-controls">
@@ -324,8 +333,8 @@ function keyboard(event: KeyboardEvent) {
         </svg>
         <div v-if="!staticView" class="map-caption" aria-hidden="true">
           <strong v-if="hovered">{{ hovered.name }}</strong
-          ><span v-else>Выбери район на карте</span
-          ><span>Перетаскивай карту · Ctrl + прокрутка — масштаб</span>
+          ><span v-else>Выберите район</span
+          ><span>Масштаб меняется с Ctrl и прокруткой</span>
         </div>
         <div v-if="!staticView" class="map-legend">
           <span><i class="populated"></i>Есть прохождения в топ-150</span
@@ -334,26 +343,14 @@ function keyboard(event: KeyboardEvent) {
       </div>
       <aside v-if="!staticView" class="map-sidebar">
         <label :for="selectId">Выбрать район</label>
-        <select
+        <ChoiceMenu
           :id="selectId"
-          :value="selectedId ?? ''"
-          @change="selectFromList"
-        >
-          <option value="">Все районы</option>
-          <optgroup
-            v-for="region in ['spb', 'lo'] as const"
-            :key="region"
-            :label="regionName(region)"
-          >
-            <option
-              v-for="feature in mapped.filter((item) => item.region === region)"
-              :key="feature.osmId"
-              :value="feature.osmId"
-            >
-              {{ feature.name }}
-            </option>
-          </optgroup>
-        </select>
+          label="Выбрать район"
+          search="Поиск района"
+          :model-value="selectedId"
+          :options="districtOptions"
+          @update:model-value="choose($event, true)"
+        />
         <div v-if="selected" class="district-info" aria-live="polite">
           <p class="region-label">{{ regionName(selected.region) }}</p>
           <h3>{{ selected.name }}</h3>
@@ -387,7 +384,7 @@ function keyboard(event: KeyboardEvent) {
             <NuxtLink
               v-if="hasProfile"
               :to="`/districts/${district.id}`"
-              class="district-link"
+              class="district-link ts-button"
               >Открыть район<AppIcon name="arrow" :size="18"
             /></NuxtLink>
           </template>
@@ -403,17 +400,26 @@ function keyboard(event: KeyboardEvent) {
           </button>
         </div>
         <div v-else class="map-invitation">
-          <AppIcon name="map" :size="34" />
-          <h3>У каждого рекорда есть свой район</h3>
+          <h3>Лидеры на карте</h3>
           <p>
-            Нажми на территорию, чтобы увидеть её игроков и пройденные уровни.
-            Небольшие районы Петербурга удобнее смотреть вблизи.
+            В рейтинге {{ completedDistricts }} из
+            {{ districts.length }} районов.
           </p>
+          <button
+            v-for="area in featured"
+            :key="area.osmId"
+            class="spot bare"
+            @click="choose(area.osmId, true)"
+          >
+            <span class="rank">#{{ area.district?.rank }}</span
+            >{{ area.name }}<AppIcon name="diagonal" :size="16" />
+          </button>
+          <p v-if="!featured.length">Выберите район на карте или в списке.</p>
         </div>
       </aside>
     </div>
     <p class="map-attribution">
-      Упрощённые административные границы:
+      Границы районов по данным
       <a
         href="https://www.openstreetmap.org/copyright"
         target="_blank"
@@ -433,93 +439,261 @@ function keyboard(event: KeyboardEvent) {
 
 <style scoped lang="scss">
 .district-map {
-  margin: 42px 0;
-  --empty-district: color-mix(in srgb, var(--surface-raised) 82%, var(--muted));
-}
-.map-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: end;
-  gap: 20px;
-  margin-bottom: 24px;
-  h2 {
-    font-size: clamp(25px, 3vw, 36px);
-    margin: 0 0 10px;
-  }
-  p {
-    margin: 0;
-    color: var(--muted);
-    line-height: 1.6;
-  }
-}
-.map-total {
-  color: var(--muted);
-  font-size: 14px;
-  padding-bottom: 4px;
+  --land: color-mix(in srgb, var(--signal) 53%, var(--surface));
+  --sea: color-mix(in srgb, var(--water) 12%, var(--surface));
+  --empty-district: color-mix(in srgb, var(--muted) 24%, var(--surface));
 }
 .map-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 310px;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  overflow: hidden;
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 28vw, 370px);
+  border-radius: var(--radius);
   background: var(--surface);
+  box-shadow: var(--shadow), var(--glint);
+  padding: 10px;
 }
 .map-canvas {
   min-width: 0;
-  background: color-mix(in srgb, var(--accent-soft) 48%, var(--surface));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: calc(var(--radius) - 6px);
+  background:
+    radial-gradient(
+      ellipse at 87% 1%,
+      color-mix(in srgb, var(--water) 10%, transparent),
+      transparent 50%
+    ),
+    var(--sea);
+  box-shadow: inset 0 1px 3px rgb(var(--umber) / 0.035);
+  overflow: hidden;
 }
-.map-controls {
+.map-controls,
+.map-controls > div,
+.map-caption,
+.map-legend,
+.map-legend span,
+.spot,
+dl div {
   display: flex;
   align-items: center;
+}
+.map-controls {
+  padding: 14px;
   justify-content: space-between;
-  gap: 10px;
-  padding: 18px;
+  gap: 12px;
   > div {
-    display: flex;
     gap: 7px;
-    align-items: center;
   }
   button {
-    min-height: 40px;
-    padding: 9px 12px;
-    font-size: 13px;
+    min-height: 39px;
+    padding: 8px 14px;
+    font-size: 14px;
     background: var(--surface);
+    box-shadow: var(--lift), var(--glint);
+  }
+  button:hover {
+    color: var(--accent);
   }
   .zoom-controls {
-    flex-shrink: 0;
     button {
-      font-size: 23px;
-      line-height: 1;
+      font: 500 24px/1 var(--numeric);
       width: 40px;
-      padding: 6px;
+      padding: 0;
+      border-radius: 50%;
     }
     span {
       font-size: 13px;
-      font-variant-numeric: tabular-nums;
-      min-width: 37px;
+      width: 40px;
       text-align: center;
       color: var(--muted);
     }
   }
 }
 .map-canvas > svg {
-  display: block;
   width: 100%;
-  height: clamp(310px, 40vw, 580px);
+  height: clamp(332px, 33vw, 456px);
+  flex: 1;
+  display: block;
   touch-action: none;
   cursor: grab;
-  outline-offset: -4px;
+  outline-offset: -3px;
+  filter: drop-shadow(0 3px 1px rgb(var(--umber) / 0.08))
+    drop-shadow(0 12px 14px rgb(var(--umber) / 0.07));
   &.dragging {
     cursor: grabbing;
   }
 }
+.district-shape {
+  stroke: var(--surface);
+  stroke-width: 1.55px;
+  fill: var(--empty-district);
+  outline: none;
+  cursor: pointer;
+  transition: fill 0.19s;
+  &.spb {
+    stroke-width: 1px;
+  }
+  &.populated {
+    fill: var(--land);
+  }
+  &:hover,
+  &:focus-visible {
+    fill: var(--signal);
+  }
+  &:focus-visible {
+    stroke: var(--text);
+    stroke-width: 2px;
+  }
+  &.selected {
+    fill: var(--accent);
+    stroke: var(--text);
+    stroke-width: 1.9px;
+  }
+}
+.map-caption,
+.map-legend {
+  font-size: 13px;
+  color: var(--muted);
+  gap: 10px;
+  justify-content: space-between;
+  padding: 10px 19px;
+}
+.map-caption strong {
+  color: var(--text);
+}
+.map-legend {
+  justify-content: start;
+  padding: 0 19px 16px;
+  gap: 8px 23px;
+  flex-wrap: wrap;
+  span {
+    gap: 6px;
+    color: var(--text);
+  }
+  i {
+    display: block;
+    border-radius: 4px;
+    width: 13px;
+    height: 13px;
+    background: var(--empty-district);
+    box-shadow: 0 0 0 1px var(--surface);
+  }
+  .populated {
+    background: var(--land);
+  }
+}
+.map-sidebar {
+  padding: clamp(18px, 2vw, 32px);
+  min-width: 0;
+  align-self: start;
+  label {
+    margin-bottom: 7px;
+  }
+  .region-label {
+    font-size: 14px;
+    color: var(--muted);
+    margin: 0 0 5px;
+  }
+  h3 {
+    font-size: clamp(24px, 2.1vw, 31px);
+  }
+}
+.map-invitation,
+.district-info {
+  margin-top: 42px;
+  animation: focus-in 0.42s var(--ease);
+}
+.map-invitation {
+  p {
+    margin: 10px 0 19px;
+    font-size: 15px;
+    color: var(--muted);
+  }
+}
+.spot {
+  padding: 15px 0;
+  width: 100%;
+  gap: 16px;
+  justify-content: start;
+  text-align: left;
+  border-top: 1px solid var(--line);
+  font-size: 16px;
+  .rank {
+    color: var(--accent);
+  }
+  svg {
+    margin-left: auto;
+    color: var(--muted);
+  }
+  &:hover {
+    color: var(--accent);
+  }
+}
+.district-score,
+.empty-district {
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.district-score strong {
+  display: block;
+  color: var(--accent);
+  font: 665 38px/1.2 var(--numeric);
+  letter-spacing: -0.055em;
+}
+dl {
+  margin-block: 18px;
+  font-size: 14px;
+  div {
+    justify-content: space-between;
+    border-top: 1px solid var(--line);
+    padding-block: 11px;
+    gap: 12px;
+    align-items: start;
+  }
+  dt {
+    color: var(--muted);
+  }
+  dd {
+    font-weight: 620;
+    text-align: right;
+  }
+}
+.district-link,
+.focus-district {
+  width: 100%;
+  margin-top: 7px;
+  font-size: 14px;
+}
+.map-attribution {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 13px;
+  a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--line);
+  }
+  a:hover {
+    color: var(--accent);
+  }
+}
+.map-pending,
+.map-error {
+  display: grid;
+  place-items: center;
+  min-height: 350px;
+  background: var(--sea);
+  border-radius: var(--radius);
+}
 .static-map {
   .map-layout {
     grid-template-columns: 1fr;
+    padding: 0;
+    box-shadow: none;
   }
   .map-canvas > svg {
-    height: clamp(232.5px, 30vw, 435px);
+    height: clamp(228px, 24vw, 360px);
     touch-action: auto;
     cursor: default;
   }
@@ -527,272 +701,103 @@ function keyboard(event: KeyboardEvent) {
     pointer-events: none;
     cursor: default;
   }
-}
-.district-shape {
-  fill: var(--empty-district);
-  stroke: var(--surface);
-  stroke-width: 1.5px;
-  cursor: pointer;
-  outline: none;
-  transition: fill 0.12s;
-  &.spb {
-    stroke: var(--line);
-    stroke-width: 1px;
-  }
-  &.populated {
-    fill: color-mix(in srgb, var(--accent) 45%, var(--surface));
-  }
-  &:hover {
-    fill: color-mix(in srgb, var(--accent) 70%, var(--surface));
-  }
-  &:focus-visible {
-    fill: color-mix(in srgb, var(--accent) 70%, var(--surface));
-    outline: none;
-    stroke: var(--warm);
-    stroke-width: 2.5px;
-  }
-  &.selected {
-    fill: var(--accent);
+  .map-attribution {
+    font-size: 11px;
   }
 }
-.map-caption {
-  min-height: 43px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 5px 21px;
-  font-size: 13px;
-  color: var(--muted);
-  strong {
-    font-weight: 500;
-    color: var(--text);
-  }
-  > span:last-child {
-    font-size: 12px;
-  }
-}
-.map-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 20px;
-  padding: 15px 21px 20px;
-  color: var(--muted);
-  font-size: 12px;
-  > span {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-  }
-  i {
-    width: 13px;
-    height: 13px;
-    display: inline-block;
-    background: var(--empty-district);
-    border: 1px solid var(--line);
-    border-radius: 3px;
-    &.populated {
-      background: color-mix(in srgb, var(--accent) 45%, var(--surface));
-    }
-  }
-}
-.map-sidebar {
-  padding: 26px;
-  border-left: 1px solid var(--line);
-  min-width: 0;
-  > label {
-    display: block;
-    margin-bottom: 10px;
-    font-size: 14px;
-  }
-  > select {
-    width: 100%;
-    min-width: 0;
-    font-size: 14px;
-  }
-}
-.district-info {
-  padding-top: 25px;
-  h3 {
-    font-size: 23px;
-    line-height: 1.4;
-    overflow-wrap: anywhere;
-    margin: 8px 0 22px;
-  }
-  .region-label {
-    font-size: 13px;
-    color: var(--muted);
-    line-height: 1.6;
-    margin: 0;
-  }
-  dl {
-    margin: 24px 0;
-    display: grid;
-    gap: 14px;
-    > div {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 15px;
-    }
-    dt {
-      font-size: 14px;
-      color: var(--muted);
-    }
-    dd {
-      margin: 0;
-      font-size: 17px;
-      font-variant-numeric: tabular-nums;
-    }
-  }
-}
-.district-score {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  strong {
-    font-size: 38px;
-    font-weight: 500;
-    letter-spacing: -0.04em;
-  }
-  span {
-    color: var(--muted);
-    font-size: 14px;
-  }
-}
-.empty-district {
-  color: var(--muted);
-  font-size: 16px;
-  line-height: 1.6;
-}
-.district-link {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  background: var(--accent);
-  color: var(--on-accent);
-  text-decoration: none;
-  padding: 13px 16px;
-  border-radius: 9px;
-  font-size: 14px;
-}
-.focus-district {
-  margin-top: 13px;
-  background: transparent;
-  width: 100%;
-  font-size: 14px;
-}
-.map-invitation {
-  padding-top: 43px;
-  > svg {
-    color: var(--accent);
-  }
-  h3 {
-    font-size: 21px;
-    line-height: 1.45;
-    margin: 20px 0 14px;
-  }
-  p {
-    font-size: 14px;
-    line-height: 1.8;
-    color: var(--muted);
-    margin: 0;
-  }
-}
-.map-attribution {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.7;
-  margin: 12px 0 0;
-  a {
-    color: inherit;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-}
-.map-pending {
-  display: grid;
-  place-items: center;
-  min-height: 320px;
-  color: var(--muted);
-  background: var(--surface);
-  border-radius: 8px;
-}
-.map-error {
-  padding: 24px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  p {
-    color: var(--danger);
-    margin-top: 0;
-  }
-}
-@media (max-width: 1000px) {
+:root[data-design="sails"] .district-map:not(.static-map) {
   .map-layout {
-    grid-template-columns: minmax(0, 1fr) 260px;
+    grid-template-columns: clamp(290px, 28vw, 360px) minmax(0, 1fr);
   }
   .map-sidebar {
-    padding: 20px;
-  }
-  .map-controls {
-    padding: 12px;
-    flex-wrap: wrap;
-  }
-  .map-caption {
-    flex-wrap: wrap;
-    padding-inline: 14px;
-  }
-  .map-caption > span:last-child {
-    display: none;
-  }
-  .district-info h3 {
-    font-size: 20px;
+    order: -1;
   }
 }
-@media (max-width: 760px) {
-  .map-heading {
-    align-items: start;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .map-layout {
+@media (max-width: 980px) {
+  .map-layout,
+  :root[data-design="sails"] .district-map:not(.static-map) .map-layout {
     grid-template-columns: 1fr;
   }
+  :root[data-design="sails"] .district-map:not(.static-map) .map-sidebar {
+    order: initial;
+  }
   .map-sidebar {
-    border-left: 0;
-    border-top: 1px solid var(--line);
-    padding: 23px;
+    display: grid;
+    grid-template-columns: 1fr 1.4fr;
+    grid-template-rows: auto 1fr;
+    gap: 6px 24px;
+    padding-top: 23px;
   }
-  .map-canvas > svg {
-    height: 350px;
+  .map-sidebar label,
+  .map-sidebar .choice {
+    grid-column: 1;
+    align-self: start;
   }
-  .static-map .map-canvas > svg {
-    height: 262.5px;
-  }
-  .map-invitation {
-    padding-top: 24px;
-    > svg {
-      display: none;
-    }
-    h3 {
-      margin-top: 0;
-    }
-  }
-  .map-controls button {
-    font-size: 12px;
-    padding: 8px 10px;
-  }
+  .map-invitation,
   .district-info {
-    padding-top: 20px;
-  }
-  .map-legend {
-    padding-inline: 14px;
+    margin: 0;
+    grid-area: 1/2/3/3;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .district-shape {
-    transition: none;
+@media (max-width: 650px) {
+  .map-layout {
+    padding: 7px;
+  }
+  .map-controls {
+    align-items: center;
+    gap: 10px;
+    padding: 11px 8px;
+    flex-wrap: wrap;
+    > div {
+      gap: 4px;
+    }
+    button {
+      padding: 8px 9px;
+      font-size: 12px;
+    }
+    .zoom-controls {
+      margin-left: auto;
+      button {
+        width: 34px;
+        min-height: 34px;
+        font-size: 21px;
+      }
+      span {
+        width: 30px;
+        font-size: 11px;
+      }
+    }
+  }
+  .map-canvas > svg {
+    height: clamp(240px, 72vw, 330px);
+  }
+  .map-caption {
+    padding: 7px 12px 0;
+    span:last-child {
+      display: none;
+    }
+  }
+  .map-legend {
+    padding: 8px 12px 14px;
+    font-size: 12px;
+  }
+  .map-sidebar {
+    display: block;
+    padding: 18px 10px 10px;
+  }
+  .map-invitation,
+  .district-info {
+    margin-top: 22px;
+  }
+  .map-invitation p {
+    margin-block: 6px 10px;
+  }
+  .spot {
+    padding-block: 12px;
+    font-size: 15px;
+  }
+  .map-attribution {
+    font-size: 11px;
   }
 }
 </style>

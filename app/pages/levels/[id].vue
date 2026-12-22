@@ -13,6 +13,7 @@ import {
   firstLevelVictors,
   regionalFirstVictors,
 } from "#shared/utils/victors";
+const { playful } = useDesign();
 const id = Number(useRoute().params.id);
 const { data } = await useCatalog();
 const level = computed(() => data.value?.levels.find((l) => l.id === id));
@@ -50,6 +51,31 @@ const verifier = computed(() =>
     (player) => player.id === level.value?.verificationPlayerId,
   ),
 );
+// The verification has its own credit and date. The region row is for subsequent victors.
+const regionalCredits = computed(() =>
+  firstVictors.value.map((row) => {
+    if (!verifier.value || level.value?.verificationRegion !== row.region)
+      return row;
+    const victors = row.victors.filter(
+      (v) => v.playerId !== verifier.value?.id || v.isFirstRk,
+    );
+    return {
+      ...row,
+      victors,
+      hasCompletions: !!(victors.length || row.firstDate || row.hasUndated),
+    };
+  }),
+);
+const separateCredit = computed(() => {
+  const first = overallFirst.value;
+  if (!first?.hasCompletions) return false;
+  return (
+    first.victors.length !== 1 ||
+    first.victors[0]?.playerId !== verifier.value?.id ||
+    !level.value?.verificationRegion ||
+    first.firstDate !== level.value?.verificationDate
+  );
+});
 const h = computed(() =>
   data.value && level.value
     ? hypotheticalPosition(
@@ -93,7 +119,11 @@ useHead({ title: () => `${level.value?.name} · СПб Demonlist` });
 </script>
 
 <template>
-  <section v-if="level && data" class="level-page">
+  <section
+    v-if="level && data"
+    class="level-page"
+    :class="{ reversed: playful }"
+  >
     <header class="detail-toolbar">
       <nav class="breadcrumbs" aria-label="Навигация по уровню">
         <NuxtLink
@@ -104,11 +134,8 @@ useHead({ title: () => `${level.value?.name} · СПб Demonlist` });
                 ? {}
                 : { list: level.status },
           }"
-          ><AppIcon :name="level.status === 'legacy' ? 'archive' : 'list'" />{{
-            statusLabel
-          }}</NuxtLink
+          ><AppIcon name="back" :size="17" />{{ statusLabel }}</NuxtLink
         >
-        <AppIcon name="chevron" /><span>{{ level.name }}</span>
       </nav>
       <div class="level-actions">
         <EntityEditButton
@@ -122,35 +149,10 @@ useHead({ title: () => `${level.value?.name} · СПб Demonlist` });
         />
       </div>
     </header>
-    <nav
-      v-if="neighbors.previous || neighbors.next"
-      class="level-pagination"
-      aria-label="Соседние уровни"
-    >
-      <NuxtLink
-        v-if="neighbors.previous"
-        :to="`/levels/${neighbors.previous.id}`"
-        class="previous"
-        ><AppIcon name="arrow" /><span
-          ><small>Сложнее</small
-          ><strong>{{ neighbors.previous.name }}</strong></span
-        ><span class="neighbor-rank"
-          >#{{ neighbors.previous.localRank }}</span
-        ></NuxtLink
-      ><NuxtLink
-        v-if="neighbors.next"
-        :to="`/levels/${neighbors.next.id}`"
-        class="next"
-        ><span class="neighbor-rank">#{{ neighbors.next.localRank }}</span
-        ><span
-          ><small>Легче</small><strong>{{ neighbors.next.name }}</strong></span
-        ><AppIcon name="arrow"
-      /></NuxtLink>
-    </nav>
-    <div class="level-hero panel">
+    <div class="level-hero">
       <div class="hero-artwork">
         <LevelVideo :level="level" :fallback-video="completionVideo" />
-        <section v-if="overallFirst?.hasCompletions" class="first-victor">
+        <section v-if="separateCredit && overallFirst" class="first-victor">
           <h2>
             {{
               overallFirst.victors.length
@@ -191,7 +193,7 @@ useHead({ title: () => `${level.value?.name} · СПб Demonlist` });
           >
         </section>
       </div>
-      <div class="hero-content">
+      <div class="identity">
         <div class="level-positions">
           <span v-if="level.localRank" class="local-rank"
             >#{{ level.localRank }} <span>в СПб</span></span
@@ -200,10 +202,22 @@ useHead({ title: () => `${level.value?.name} · СПб Demonlist` });
             >Вне общего листа</span
           >
           <span v-else class="unranked">Legacy list</span>
-          <span v-if="level.globalRank" class="global-rank"
-            ><AppIcon name="globe" />#{{ level.globalRank }} в Global
-            Demonlist</span
+          <a
+            v-if="level.globalRank"
+            class="global-rank"
+            :href="'https://demonlist.org/classic/' + level.globalRank"
+            :aria-label="
+              'Место ' +
+              level.globalRank +
+              ' в Global Demonlist. Открыть в новой вкладке'
+            "
+            target="_blank"
+            rel="noopener noreferrer"
           >
+            <span class="source">Global<br />Demonlist</span>
+            <b>#{{ level.globalRank }}</b
+            ><AppIcon name="diagonal" :size="15" />
+          </a>
         </div>
         <h1>{{ level.name }}</h1>
         <p v-if="level.equivalentToId" class="equivalent-note">
@@ -220,10 +234,10 @@ useHead({ title: () => `${level.value?.name} · СПб Demonlist` });
           }}
         </p>
         <p class="creator">
-          {{
-            level.creator ? `Опубликовано: ${level.creator}` : "Автор не указан"
-          }}
+          {{ level.creator ? `от ${level.creator}` : "Автор не указан" }}
         </p>
+      </div>
+      <div class="hero-results">
         <div v-if="level.verificationRegion" class="regional-verification">
           <AppIcon name="check" />
           <div>
@@ -248,52 +262,71 @@ useHead({ title: () => `${level.value?.name} · СПб Demonlist` });
           </div>
         </div>
 
-        <RegionalVictors :rows="firstVictors" />
-        <div class="hero-facts">
-          <div>
-            <strong>{{ completions }}</strong
-            ><span>Прохождения</span>
-          </div>
-          <div
-            v-if="
-              level.globalRank !== null &&
-              level.globalRank <= 150 &&
-              records.length > completions
-            "
-          >
-            <strong>{{ records.length - completions }}</strong
-            ><span>Прогрессы</span>
-          </div>
-          <div>
-            <strong class="entity-id">{{ level.ingameId || "—" }}</strong
-            ><span>ID в игре</span>
-          </div>
-          <div>
-            <strong>{{ lengthLabel }}</strong
-            ><span>Длина</span>
-          </div>
-          <div>
-            <strong>{{ level.gameVersion || "Не указана" }}</strong
-            ><span>Версия игры</span>
-          </div>
+        <RegionalVictors :rows="regionalCredits" />
+      </div>
+      <div class="hero-facts">
+        <div>
+          <strong>{{ completions }}</strong
+          ><span>Прохождения</span>
         </div>
-        <div class="level-links">
-          <a
-            v-if="level.globalRank"
-            :href="`https://demonlist.org/classic/${level.globalRank}`"
-            target="_blank"
-            rel="noopener noreferrer"
-            >Global Demonlist<AppIcon name="external"
-          /></a>
-          <span class="status-tag">{{ statusLabel }}</span>
+        <div
+          v-if="
+            level.globalRank !== null &&
+            level.globalRank <= 150 &&
+            records.length > completions
+          "
+        >
+          <strong>{{ records.length - completions }}</strong
+          ><span>Прогрессы</span>
+        </div>
+        <div>
+          <CopyId
+            v-if="level.ingameId"
+            :value="String(level.ingameId)"
+          /><strong v-else>—</strong><span>ID в игре</span>
+        </div>
+        <div>
+          <strong>{{ lengthLabel }}</strong
+          ><span>Длина</span>
+        </div>
+        <div>
+          <strong>{{ level.gameVersion || "Не указана" }}</strong
+          ><span>Версия игры</span>
         </div>
       </div>
     </div>
+    <nav
+      v-if="neighbors.previous || neighbors.next"
+      class="level-pagination"
+      aria-label="Соседние уровни"
+    >
+      <NuxtLink
+        v-if="neighbors.previous"
+        :to="`/levels/${neighbors.previous.id}`"
+        class="previous"
+        ><AppIcon name="back" /><span
+          ><small>Сложнее</small
+          ><strong>{{ neighbors.previous.name }}</strong></span
+        ><span class="neighbor-rank"
+          >#{{ neighbors.previous.localRank }}</span
+        ></NuxtLink
+      ><NuxtLink
+        v-if="neighbors.next"
+        :to="`/levels/${neighbors.next.id}`"
+        class="next"
+        ><span class="neighbor-rank">#{{ neighbors.next.localRank }}</span
+        ><span
+          ><small>Легче</small><strong>{{ neighbors.next.name }}</strong></span
+        ><AppIcon name="arrow"
+      /></NuxtLink>
+    </nav>
     <div class="level-body">
       <section class="records-section">
         <div class="section-heading">
-          <h2>Прохождения и прогрессы</h2>
-          <span class="count">{{ records.length }}</span>
+          <h2>
+            Прохождения и прогрессы
+            <span class="count">{{ records.length }}</span>
+          </h2>
           <EntityEditButton
             resource="records"
             label="Добавить рекорд"
@@ -301,6 +334,7 @@ useHead({ title: () => `${level.value?.name} · СПб Demonlist` });
           />
         </div>
         <RecordsTable
+          single-level
           :records="records"
           :players="data.players"
           :levels="data.levels"
@@ -344,7 +378,8 @@ useHead({ title: () => `${level.value?.name} · СПб Demonlist` });
             Прогрессы станут доступны после появления уровня в глобальном листе.
           </p>
           <p v-else-if="level.globalRank > 150">
-            Прогрессы не участвуют в рейтинге: уровень вне глобального топа-150.
+            Прогрессы не участвуют в рейтинге, пока уровень вне глобального
+            топа-150.
           </p>
           <p
             v-else-if="level.listPercent === null || level.endPercent === null"
@@ -355,496 +390,501 @@ useHead({ title: () => `${level.value?.name} · СПб Demonlist` });
             Для расчёта берётся место, которое уровень занял бы среди пройденных
             в городе и области.
           </p>
-          <NuxtLink to="/rules" class="rules-link"
+          <NuxtLink to="/rules" class="rules-link text-link"
             >Как считается рейтинг<AppIcon name="chevron" /></NuxtLink
         ></template>
       </aside>
     </div>
-    <LevelHistory :level-id="level.id" />
+    <PositionHistory type="levels" :id="level.id" />
   </section>
 </template>
 
 <style scoped lang="scss">
-.level-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.hero-facts .entity-id {
-  white-space: nowrap;
-  overflow-wrap: normal;
-  word-break: normal;
-}
-.detail-toolbar {
+.detail-toolbar,
+.level-actions,
+.breadcrumbs a,
+.level-positions,
+.global-rank,
+.first-victor,
+.first-victor-names,
+.level-pagination,
+.level-pagination a,
+.regional-verification span {
   display: flex;
   align-items: center;
+}
+.detail-toolbar {
   justify-content: space-between;
-  gap: 16px;
+  margin-bottom: clamp(18px, 2.4vw, 36px);
+  gap: 14px;
   flex-wrap: wrap;
 }
-.detail-toolbar {
-  margin-bottom: 32px;
-}
-.first-victor {
-  width: 100%;
-  margin: 0;
-  padding: 24px;
-  border-left: 3px solid var(--accent);
-  background: var(--accent-soft);
-  h2 {
-    margin: 0 0 10px;
-    font: inherit;
-    font-size: 14px;
-    color: var(--muted);
-  }
-  time {
-    display: block;
-    margin-top: 8px;
-    font-size: 15px;
-  }
-  p {
-    margin: 8px 0 0;
-    color: var(--muted);
-    font-size: 13px;
-  }
-}
-.first-victor-names {
-  display: flex;
-  gap: 6px 16px;
+.level-actions {
+  gap: 8px;
   flex-wrap: wrap;
-  a {
-    color: var(--accent);
-    font-weight: 600;
-    font-size: 22px;
-    overflow-wrap: anywhere;
-  }
 }
-
-.breadcrumbs {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.breadcrumbs a {
+  gap: 10px;
+  font-weight: 555;
   color: var(--muted);
   font-size: 15px;
-  margin-bottom: 0;
-  flex-wrap: wrap;
-  overflow-wrap: anywhere;
-  a {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
-  > svg {
-    width: 13px;
+  &:hover {
+    color: var(--text);
   }
 }
 .level-hero {
   display: grid;
-  grid-template-columns: 49.5% minmax(0, 1fr);
+  grid-template-columns: 1.35fr 1fr;
+  grid-template-areas: "poster title" "poster results" "stats stats";
+  gap: 20px clamp(36px, 4vw, 70px);
   align-items: start;
-  overflow: hidden;
-  padding: 0;
 }
 .hero-artwork {
+  grid-area: poster;
   min-width: 0;
-  align-self: start;
-  position: relative;
-  :deep(.level-artwork) {
-    height: 100%;
-    width: 100%;
-  }
+  border-radius: var(--radius);
+  padding: 10px;
+  box-shadow: var(--shadow), var(--glint);
+  background: var(--surface);
 }
-.showcase-link {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  gap: 20px;
-  color: var(--art-text);
-  background: linear-gradient(
-    180deg,
-    transparent 40%,
-    color-mix(in srgb, var(--accent), transparent 25%) 100%
-  );
-  text-decoration: none;
-  > span:last-child {
-    position: absolute;
-    bottom: 20px;
-    left: 22px;
-    right: 22px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 16px;
+.first-victor {
+  padding: 19px 14px 10px;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  h2 {
+    font: 500 14px/1.3 var(--ui);
+    color: var(--muted);
+    letter-spacing: -0.02em;
   }
-  &:hover .play-icon {
-    background: var(--accent);
-    color: var(--art-text);
-  }
-}
-.play-icon {
-  display: grid;
-  place-items: center;
-  width: 82px;
-  height: 82px;
-  border: 1px solid color-mix(in srgb, var(--art-text), transparent 35%);
-  background: color-mix(in srgb, var(--accent), transparent 30%);
-  border-radius: 50%;
-  backdrop-filter: blur(8px);
-  transition: background 0.15s;
-  svg {
-    width: 26px;
-    height: 26px;
-  }
-}
-.hero-content {
-  min-width: 0;
-  padding: clamp(26px, 3vw, 50px);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  > * {
-    flex-shrink: 0;
-    max-width: 100%;
-  }
-  h1 {
-    width: 100%;
-    overflow: visible;
-    font-size: clamp(32px, 3.9vw, 66px);
-    line-height: 1.14;
-    margin: 28px 0 16px;
+  a {
+    font-weight: 655;
+    line-height: 1.2;
     overflow-wrap: anywhere;
   }
+  a:hover {
+    color: var(--accent);
+  }
+  time {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 14px;
+    white-space: nowrap;
+  }
+}
+.first-victor-names {
+  gap: 6px 11px;
+  flex-wrap: wrap;
+}
+.identity {
+  grid-area: title;
+  min-width: 0;
+  align-self: end;
 }
 .level-positions {
-  display: flex;
-  gap: 15px;
+  gap: 10px 20px;
   flex-wrap: wrap;
-  align-items: center;
 }
 .local-rank {
-  font-size: 28px;
-  font-weight: 700;
+  font-size: clamp(22px, 2.3vw, 34px);
+  line-height: 1.24;
+  font-weight: 715;
+  letter-spacing: -0.045em;
   color: var(--accent);
   span {
     font-size: 15px;
-    font-weight: 500;
-  }
-}
-.global-rank {
-  color: var(--muted);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 15px;
-  svg {
-    width: 14px;
-    height: 14px;
+    font-weight: 540;
+    letter-spacing: -0.025em;
   }
 }
 .unranked {
   color: var(--accent);
-  font-size: 15px;
+  font-weight: 640;
+  letter-spacing: -0.035em;
+  font-size: 19px;
+}
+.global-rank {
+  position: relative;
+  gap: 8px;
+  line-height: 1;
+  color: var(--muted);
+  padding: 7px 0 7px 20px;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 5px auto 5px 0;
+    width: 1px;
+    background: linear-gradient(
+      transparent,
+      currentColor 30%,
+      currentColor 70%,
+      transparent
+    );
+    opacity: 0.43;
+    transform: skewX(-11deg);
+  }
+  .source {
+    font-size: 11px;
+    letter-spacing: -0.025em;
+    font-weight: 625;
+    line-height: 0.98;
+  }
+  b {
+    color: var(--text);
+    font-size: 21px;
+    font-weight: 640;
+    letter-spacing: -0.045em;
+    transition: color 0.22s;
+  }
+  svg {
+    margin-left: -5px;
+    align-self: start;
+    transition: transform 0.28s var(--spring);
+  }
+  &:is(:hover, :focus-visible) {
+    color: var(--accent);
+    b {
+      color: inherit;
+    }
+    svg {
+      transform: translate(2px, -2px);
+    }
+  }
+}
+@media (max-width: 420px) {
+  .level-positions {
+    column-gap: 13px;
+  }
+  .global-rank {
+    padding-left: 14px;
+    gap: 6px;
+    b {
+      font-size: 18px;
+    }
+  }
+}
+h1 {
+  font-size: clamp(38px, 4.23vw, 71px);
+  margin: 14px 0 7px;
+  line-height: 1.04;
 }
 .creator {
   color: var(--muted);
-  margin: 0 0 26px;
-  font-size: 16px;
+  font-size: clamp(17px, 1.35vw, 22px);
+  overflow-wrap: anywhere;
+}
+.equivalent-note {
+  font-size: 18px;
+  margin-block: 14px;
+  a {
+    color: var(--accent);
+    font-weight: 670;
+  }
+}
+.hero-results {
+  grid-area: results;
+  min-width: 0;
 }
 .regional-verification {
   display: flex;
-  align-items: flex-start;
+  align-items: start;
   gap: 10px;
+  margin-bottom: 20px;
   color: var(--success);
-  margin: 0 0 28px;
-  font-size: 14px;
   > svg {
-    flex-shrink: 0;
-    width: 20px;
-    height: 20px;
-  }
-  strong {
-    font-weight: 500;
+    margin-top: 3px;
   }
   span {
-    display: flex;
+    font-size: 15px;
     flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 5px;
+    gap: 6px 12px;
   }
   time {
     color: var(--muted);
+    font-size: 14px;
+  }
+  a {
+    font-weight: 620;
   }
 }
 .hero-facts {
+  grid-area: stats;
+  margin-top: clamp(13px, 2vw, 32px);
   display: flex;
-  gap: 32px;
-  flex-wrap: wrap;
-  margin-bottom: 26px;
-  div {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
+  align-items: start;
+  justify-content: space-evenly;
+  padding: 22px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 67%, transparent);
+  box-shadow:
+    var(--glint),
+    0 1px 3px rgb(var(--umber) / 0.028);
+  > div {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    gap: 4px;
+    padding-inline: 16px;
+    min-width: 0;
   }
-  strong {
-    font-size: 24px;
-    font-variant-numeric: tabular-nums;
-    font-weight: 600;
+  > div + div {
+    border-left: 1px solid var(--line);
+  }
+  strong,
+  :deep(.copy) {
+    font: 640 clamp(20px, 1.8vw, 26px)/1.24 var(--numeric);
+    letter-spacing: -0.052em;
   }
   span {
     font-size: 14px;
     color: var(--muted);
   }
 }
-.level-links {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  flex-wrap: wrap;
-  margin-top: auto;
-  font-size: 14px;
+.level-pagination {
+  justify-content: space-between;
+  align-items: start;
+  gap: 20px;
+  margin-top: 18px;
   a {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    svg {
-      width: 14px;
-      height: 14px;
-    }
+    max-width: 49%;
+    gap: 15px;
   }
-}
-.status-tag {
-  color: var(--muted);
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  padding: 3px 8px;
+  a > span:not(.neighbor-rank) {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .neighbor-rank {
+    font: 580 16px var(--numeric);
+    color: var(--accent);
+  }
+  small {
+    color: var(--muted);
+    font-size: 13px;
+  }
+  strong {
+    font-size: 16px;
+    line-height: 1.24;
+    overflow-wrap: anywhere;
+  }
+  svg {
+    width: 42px;
+    height: 42px;
+    padding: 11px;
+    background: var(--surface);
+    border-radius: 50%;
+    box-shadow: var(--lift);
+    transition: transform 0.35s var(--spring);
+  }
+  .next {
+    margin-left: auto;
+    text-align: right;
+  }
+  a:hover strong {
+    color: var(--accent);
+  }
+  a:hover svg {
+    transform: translateX(-4px);
+  }
+  .next:hover svg {
+    transform: translateX(4px);
+  }
 }
 .level-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr) clamp(315px, 29vw, 393px);
+  gap: clamp(25px, 4vw, 60px);
   align-items: start;
-  gap: 28px;
-  margin-top: 48px;
+  margin-top: var(--unit);
 }
 .records-section {
   min-width: 0;
 }
-.section-heading {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.records-section .section-heading {
+  margin-bottom: 20px;
   flex-wrap: wrap;
-  margin-bottom: 15px;
-  h2 {
-    margin: 0;
-    font-size: 22px;
-  }
+}
+.section-heading h2 {
+  font-size: clamp(26px, 2.35vw, 37px);
 }
 .count {
-  border-radius: 5px;
   color: var(--muted);
-  background: var(--surface-raised);
-  padding: 2px 7px;
-  font-size: 14px;
-}
-.verification-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  line-height: 1.6;
-  color: var(--muted);
-  font-size: 14px;
-  margin: 0 0 20px;
-  svg {
-    flex-shrink: 0;
-    width: 15px;
-    height: 15px;
-    margin-top: 2px;
-    color: var(--accent);
-  }
+  font: 500 0.68em var(--numeric);
+  vertical-align: middle;
+  margin-left: 5px;
 }
 .threshold-panel {
-  padding: 22px;
+  background: color-mix(in srgb, var(--sky) 22%, var(--surface));
+  padding: clamp(22px, 2.1vw, 31px);
   h2 {
-    font-size: 18px;
-    margin: 0 0 22px;
+    font-size: clamp(24px, 2vw, 29px);
   }
   dl {
-    margin: 0;
+    margin: 17px 0;
   }
-  dl > div {
+  dl div {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 10px;
-    padding: 12px 0;
-    border-bottom: 1px solid var(--line);
+    gap: 12px;
+    padding: 10px 0;
+    font-size: 15px;
   }
-  dt {
-    color: var(--muted);
-    font-size: 14px;
-    span {
-      opacity: 0.65;
-      margin-left: 4px;
-      font-style: italic;
-    }
+  dl div + div {
+    border-top: 1px solid var(--line);
   }
   dd {
-    margin: 0;
-    font-size: 22px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  > p {
-    font-size: 14px;
-    line-height: 1.7;
-    color: var(--muted);
-    margin: 18px 0;
-  }
-  > p.threshold-warning {
-    color: var(--warm);
-  }
-}
-.rules-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 14px;
-  svg {
-    width: 14px;
-    height: 14px;
-  }
-}
-.legacy-note {
-  display: flex;
-  gap: 10px;
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
-  font-size: 14px;
-  line-height: 1.7;
-  > svg {
-    flex-shrink: 0;
-    width: 17px;
-    height: 17px;
-    color: var(--warm);
-  }
-  strong {
-    font-weight: 500;
-    color: var(--warm);
+    font: 635 18px var(--numeric);
+    white-space: nowrap;
+    letter-spacing: -0.03em;
   }
   p {
-    margin: 8px 0;
     color: var(--muted);
+    font-size: 14px;
+    line-height: 1.48;
+    margin: 14px 0 0;
   }
-  span {
-    color: var(--muted);
-    font-size: 13px;
+  .rules-link {
+    margin-top: 14px;
+    svg {
+      width: 15px;
+    }
   }
 }
-.level-pagination {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
-  margin: 0 0 22px;
-  a {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    color: var(--text);
-    text-decoration: none;
-    min-width: 0;
-    padding: 10px 0;
-    > span:not(.neighbor-rank) {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      min-width: 0;
-    }
-    small {
-      color: var(--muted);
-      font-size: 14px;
-    }
-    strong {
-      font-size: 17px;
-      font-weight: 500;
-      overflow-wrap: anywhere;
-    }
-    > svg {
-      flex-shrink: 0;
-      width: 17px;
-      color: var(--muted);
-    }
-    &:hover strong {
-      color: var(--accent);
-    }
-  }
-  .previous > svg {
-    transform: rotate(180deg);
-  }
-  .next {
-    grid-column: 2;
-    justify-content: flex-end;
-    text-align: right;
-  }
-}
-.neighbor-rank {
-  color: var(--muted);
-  font-size: 15px;
-}
-@media (max-width: 1050px) {
-  .level-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .threshold-panel {
-    max-width: none;
-  }
-  .threshold-panel dl {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 20px;
-  }
-  .hero-content {
-    padding: 26px;
-  }
-  .hero-facts {
-    gap: 18px;
-  }
-}
-@media (max-width: 850px) {
+.reversed {
   .level-hero {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: 1fr 1.38fr;
+    grid-template-areas: "title poster" "results poster" "stats stats";
+  }
+  h1 {
+    font: var(--display-weight) clamp(31px, 3.54vw, 55px)/1.14 var(--display);
+    letter-spacing: -0.032em;
+    transform: rotate(-1.6deg);
+    margin: 16px 0;
+  }
+  .hero-artwork:not(:has(.playing)) {
+    rotate: 1.65deg;
   }
   .hero-artwork {
-    min-height: 0;
+    transition: rotate 0.54s var(--spring);
   }
-  .hero-content {
-    padding: 24px;
-    h1 {
-      margin-top: 18px;
-    }
+  .hero-facts {
+    background: var(--surface);
+    box-shadow: var(--shadow), var(--glint);
+  }
+  .local-rank {
+    padding: 5px 16px 6px;
+    background: var(--accent-soft);
+    border-radius: 24px;
+    rotate: -4deg;
+  }
+  .threshold-panel {
+    rotate: 0.8deg;
+  }
+}
+@media (max-width: 1060px) {
+  .level-hero,
+  .reversed .level-hero {
+    column-gap: 30px;
   }
   .level-body {
-    gap: 24px;
+    grid-template-columns: minmax(0, 1fr) 300px;
   }
-  .threshold-panel dl {
-    grid-template-columns: 1fr;
-    gap: 0;
+  .hero-facts > div {
+    padding-inline: 10px;
   }
-  .neighbor-rank {
-    flex-shrink: 0;
+  .level-pagination a {
+    gap: 8px;
+  }
+}
+@media (max-width: 890px) {
+  .level-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+  .level-hero,
+  .reversed .level-hero {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "title" "poster" "results" "stats";
+    gap: 20px;
+  }
+  .hero-artwork {
+    width: 100%;
+    max-width: 700px;
+    justify-self: center;
+  }
+  .hero-facts {
+    margin-top: 0;
+  }
+  .reversed .hero-artwork:not(:has(.playing)) {
+    rotate: 0.82deg;
+  }
+  .reversed .threshold-panel {
+    rotate: 0deg;
+  }
+}
+@media (max-width: 660px) {
+  .hero-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    padding: 20px;
+  }
+  .hero-facts > div {
+    justify-items: start;
+    padding: 0;
+  }
+  .hero-facts > div + div {
+    border: 0;
+  }
+  .hero-facts > div:nth-child(3):last-child {
+    grid-column: 1/-1;
+  }
+  .hero-artwork {
+    padding: 7px;
+  }
+  h1 {
+    font-size: clamp(32px, 8.2vw, 46px);
+    margin: 9px 0 6px;
+  }
+  .reversed h1 {
+    font-size: clamp(27px, 6.6vw, 41px);
+  }
+  .first-victor {
+    padding: 12px 8px 5px;
+    gap: 6px 10px;
+  }
+  .first-victor time {
     font-size: 13px;
   }
-  .section-heading h2 {
-    font-size: 20px;
-  }
   .level-pagination {
+    gap: 15px;
+  }
+  .level-pagination svg {
+    width: 33px;
+    height: 33px;
+    padding: 8px;
+  }
+  .level-pagination strong {
+    font-size: 14px;
+  }
+  .level-pagination .neighbor-rank {
+    display: none;
+  }
+  .level-actions {
+    align-items: flex-start;
+  }
+  .hero-facts span {
+    font-size: 13px;
+  }
+}
+@media (max-width: 370px) {
+  .hero-facts {
+    padding: 16px;
     gap: 12px;
-    a {
-      gap: 10px;
-    }
+  }
+  .hero-facts strong,
+  .hero-facts :deep(.copy) {
+    font-size: 18px;
   }
 }
 </style>

@@ -1,0 +1,109 @@
+:where(.page-heading, .section-heading) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: clamp(22px, 2.4vw, 36px);
+  & > * {
+    min-width: 0;
+  }
+}
+:where(.page-heading) {
+  align-items: flex-start;
+  h1 + .page-intro {
+    margin-top: 14px;
+  }
+}
+:where(.section-heading) {
+  h2 {
+    flex: 1;
+  }
+  a {
+    white-space: nowrap;
+  }
+}
+:where(.panel) {
+  background: var(--surface);
+  box-shadow: var(--shadow), var(--glint);
+  border-radius: var(--radius);
+  padding: clamp(20px, 2.45vw, 36px);
+  min-width: 0;
+}
+:where(.filters) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px;
+  min-width: 0;
+}
+:where(.table-wrap) {
+  overflow-x: auto;
+  max-width: 100%;
+  overscroll-behavior-inline: contain;
+}
+:where(table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  text-align: left;
+}
+:where(th, td) {
+  text-align: inherit;
+  padding: 15px 16px;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--line);
+}
+:where(th) {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 560;
+  white-space: nowrap;
+}
+:where(tbody tr:last-child td) {
+  border-bottom: none;
+}
+:where(td a) {
+  font-weight: 590;
+}
+:where(td a:hover) {
+  color: var(--accent);
+}
+:where(tbody tr) {
+  transition: background-color 0.2s;
+}
+:where(tbody tr:hover) {
+  background-color: color-mix(in srgb, var(--accent-soft) 26%, transparent);
+}
+:where(.score, .rank, .place) {
+  font-family: var(--numeric);
+  letter-spacing: -0.036em;
+  font-variant-numeric: tabular-nums;
+}
+:where(.step-back) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 560;
+  color: var(--muted);
+  margin-bottom: 20px;
+  &:hover {
+    color: var(--text);
+  }
+}
+@media (max-width: 760px) {
+  :where(.page-heading) {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  :where(.section-heading) {
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  :where(.page-heading) h1 + .page-intro {
+    margin-top: 10px;
+  }
+  :where(th, td) {
+    padding: 12px 10px;
+  }
+}

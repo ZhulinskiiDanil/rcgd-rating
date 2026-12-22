@@ -1,0 +1,248 @@
+:where(button, input, select, textarea) {
+  font: inherit;
+  letter-spacing: inherit;
+  max-width: 100%;
+  color: inherit;
+  border: 0;
+  margin: 0;
+}
+:where(button, .button, .ts-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 10px 17px;
+  font-size: 15px;
+  font-weight: 590;
+  line-height: 1.24;
+  border-radius: var(--control);
+  background: var(--surface-raised);
+  color: var(--text);
+  cursor: pointer;
+  text-align: center;
+  transition:
+    transform 0.35s var(--spring),
+    color 0.2s,
+    background-color 0.2s,
+    box-shadow 0.3s;
+}
+@media (hover: hover) {
+  :where(button, .button, .ts-button):where(:hover:not(:disabled)) {
+    background-color: color-mix(in srgb, var(--surface-raised), var(--text) 6%);
+  }
+}
+:where(button, .button, .ts-button):where(:active:not(:disabled)) {
+  transform: scale(0.966);
+}
+:where(button.primary, .button.primary, .ts-button) {
+  background: var(--ink);
+  color: var(--on-ink);
+  box-shadow:
+    inset 0 1px 2px #ffffff38,
+    inset 0 -2px 3px #0001,
+    0 1px 2px rgb(var(--umber) / 0.16),
+    0 5px 10px -2px rgb(var(--umber) / 0.12),
+    0 11px 22px -6px rgb(var(--umber) / 0.12);
+}
+:where(button.primary:hover, .button.primary:hover, .ts-button:hover) {
+  background-color: color-mix(in srgb, var(--ink) 88%, var(--signal));
+}
+:where(button:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+:where(input, textarea, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  background: color-mix(in srgb, var(--surface-raised) 40%, var(--surface));
+  border: 1px solid var(--line);
+  border-radius: min(15px, var(--control));
+  padding: 10px 14px;
+  line-height: 1.32;
+  font-size: 16px;
+  font-weight: 440;
+  box-shadow: inset 0 1px 2px rgb(var(--umber) / 0.028);
+  transition:
+    box-shadow 0.25s,
+    border-color 0.25s,
+    background-color 0.25s;
+}
+:where(input, textarea, select):focus-visible {
+  outline: 0;
+  background-color: var(--surface);
+  border-color: color-mix(in srgb, var(--accent) 80%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--signal) 14%, transparent);
+}
+:where(input[type="checkbox"], input[type="radio"]) {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+  box-shadow: none;
+}
+:where(input, textarea)::placeholder {
+  color: var(--muted);
+  opacity: 0.85;
+}
+:where(select) {
+  cursor: pointer;
+}
+:where(label) {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 560;
+}
+:where(textarea) {
+  resize: vertical;
+}
+:where(.puck) {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  border-radius: 50%;
+  padding: 0;
+  flex-shrink: 0;
+  background: var(--surface);
+  box-shadow: var(--lift), var(--glint);
+}
+:where(.puck:hover) {
+  background: var(--surface);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow), var(--glint);
+}
+:where(.glass) {
+  background: var(--glass);
+  box-shadow: var(--glint), var(--lift);
+  backdrop-filter: blur(19px) saturate(140%);
+}
+:where(.bare) {
+  padding: 0;
+  min-height: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+:where(.bare:hover) {
+  background: transparent;
+}
+:where(.text-link) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--accent);
+  font-weight: 585;
+  font-size: 15px;
+  cursor: pointer;
+  transition: color 0.25s;
+  svg {
+    transition: transform 0.4s var(--spring);
+  }
+}
+.text-link:hover {
+  color: var(--text);
+  svg {
+    transform: translateX(3px);
+  }
+}
+:where(.segmented) {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: calc(var(--control) + 3px);
+  background: color-mix(in srgb, var(--surface-raised), var(--text) 3%);
+  padding: 4px;
+  box-shadow: inset 0 1px 2px rgb(var(--umber) / 0.035);
+}
+.segmented > :where(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 570;
+  color: var(--muted);
+  border-radius: var(--control);
+  padding: 8px 14px;
+  line-height: 1.22;
+  min-height: 38px;
+  white-space: nowrap;
+  background: transparent;
+  transition:
+    color 0.26s,
+    background 0.26s,
+    box-shadow 0.32s,
+    transform 0.28s var(--spring);
+}
+.segmented > :where(button, a):hover {
+  color: var(--text);
+}
+.segmented > :where(.selected, [aria-pressed="true"], [aria-current="page"]) {
+  color: var(--text);
+  background: var(--surface);
+  box-shadow:
+    var(--glint),
+    0 1px 2px rgb(var(--umber) / 0.1),
+    0 4px 10px -3px rgb(var(--umber) / 0.08);
+}
+:where(.search-field) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 15px;
+  min-height: 46px;
+  color: var(--muted);
+  border-radius: var(--control);
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
+  box-shadow:
+    var(--glint),
+    0 1px 3px rgb(var(--umber) / 0.042),
+    0 0 0 1px var(--line);
+  cursor: text;
+  transition:
+    box-shadow 0.3s,
+    background-color 0.3s;
+  &:focus-within {
+    background: var(--surface);
+    box-shadow:
+      0 0 0 1px var(--accent),
+      0 0 0 5px color-mix(in srgb, var(--signal) 12%, transparent);
+  }
+}
+.search-field input,
+.search-field input:focus-visible {
+  max-width: 100%;
+  width: 100%;
+  flex: 1;
+  padding: 0;
+  min-height: 42px;
+  color: var(--text);
+  background: none;
+  box-shadow: none;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+}
+:where(kbd) {
+  font: 500 12px var(--ui);
+  color: var(--muted);
+  background: var(--surface-raised);
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+@media (max-width: 760px) {
+  :where(.text-link) {
+    font-size: 14px;
+    gap: 3px;
+  }
+  .segmented > :where(button, a) {
+    padding-inline: 10px;
+  }
+}

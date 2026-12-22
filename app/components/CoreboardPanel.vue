@@ -108,13 +108,17 @@ function edit(level?: Level) {
           placeholder="Название, позиция или ID глобала"
       /></label>
       <label :for="filterId"
-        >Показывать<select :id="filterId" v-model="filter">
-          <option value="all">Все уровни</option>
-          <option value="missing">Без процентов</option>
-          <option value="manual">Ручные проценты</option>
-        </select></label
-      >
-      <span aria-live="polite">Найдено: {{ visible.length }}</span>
+        >Показывать<ChoiceMenu
+          :id="filterId"
+          label="Показывать"
+          v-model="filter"
+          :options="[
+            { label: 'Все уровни', value: 'all' },
+            { label: 'Без процентов', value: 'missing' },
+            { label: 'Ручные проценты', value: 'manual' },
+          ]"
+      /></label>
+      <span aria-live="polite">Найдено {{ visible.length }}</span>
     </div>
     <div
       class="threshold-table"
@@ -125,7 +129,7 @@ function edit(level?: Level) {
       <table>
         <thead>
           <tr>
-            <th scope="col">Глобал</th>
+            <th scope="col" title="Global Demonlist">GDL</th>
             <th scope="col">Уровень</th>
             <th scope="col">t</th>
             <th scope="col">T</th>
@@ -248,8 +252,9 @@ function edit(level?: Level) {
 }
 .threshold-table {
   overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: 0;
+  border-radius: var(--radius);
+  box-shadow: var(--glint), var(--shadow);
   background: var(--surface);
   table {
     width: 100%;
@@ -269,7 +274,9 @@ function edit(level?: Level) {
   }
   tbody {
     th {
-      min-width: 200px;
+      min-width: 140px;
+      white-space: normal;
+      overflow-wrap: anywhere;
       font-size: 15px;
       font-weight: 500;
     }
@@ -338,6 +345,105 @@ function edit(level?: Level) {
   .threshold-table th,
   .threshold-table td {
     padding: 13px;
+  }
+}
+
+.coreboard-panel {
+  container: thresholds / inline-size;
+}
+@container thresholds (max-width:680px) {
+  .source-heading {
+    flex-direction: column;
+    gap: 15px;
+  }
+  .source-actions {
+    max-width: none;
+    justify-content: start;
+  }
+  .source-filters {
+    gap: 10px;
+  }
+  .source-filters label {
+    min-width: 0;
+  }
+  .threshold-table {
+    padding: 0 16px;
+    table,
+    tbody {
+      display: block;
+    }
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    tbody tr {
+      display: grid;
+      grid-template-columns: auto auto 1fr auto;
+      align-items: center;
+      gap: 12px;
+      padding: 17px 0;
+      &:not(:last-child) {
+        border-bottom: 1px solid var(--line);
+      }
+    }
+    tbody td,
+    tbody th {
+      padding: 0;
+      border-bottom: 0;
+      min-width: 0;
+    }
+    tbody th {
+      grid-column: 2/-1;
+      font-size: 17px;
+      font-weight: 650;
+    }
+    tbody th small {
+      font-size: 12px;
+      line-height: 1.35;
+      margin-top: 3px;
+    }
+    tbody td:first-child {
+      color: var(--accent);
+      font-weight: 680;
+      min-width: 34px;
+    }
+    tbody td:nth-child(3):before,
+    tbody td:nth-child(4):before {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    tbody td:nth-child(3):before {
+      content: "t";
+    }
+    tbody td:nth-child(4):before {
+      content: "T";
+    }
+    .empty-state {
+      grid-column: 1/-1;
+    }
+    .source-label {
+      font-size: 13px;
+    }
+    button {
+      padding-inline: 13px;
+    }
+  }
+}
+@container thresholds (max-width:355px) {
+  .threshold-table tbody tr {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    row-gap: 14px;
+  }
+  .threshold-table tbody td:last-child:has(button) {
+    grid-column: 1/-1;
+  }
+  .threshold-table button {
+    width: 100%;
   }
 }
 </style>

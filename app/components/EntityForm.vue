@@ -339,23 +339,21 @@ onMounted(() => {
             rows="3"
             :disabled="busy"
           />
-          <select
+          <ChoiceMenu
             v-else-if="f.type === 'select'"
             :id="`${formId}-${f.key}`"
             v-model="form[f.key]"
+            :label="f.label"
             :required="f.required"
             :disabled="busy"
-          >
-            <option value="">Не выбрано</option>
-            <option
-              v-for="o in f.options"
-              :key="o.value"
-              :value="o.value"
-              :disabled="o.disabled && row?.levelId !== o.value"
-            >
-              {{ o.label }}
-            </option>
-          </select>
+            :options="[
+              { value: '', label: 'Не выбрано' },
+              ...(f.options ?? []).map((o) => ({
+                ...o,
+                disabled: o.disabled && row?.levelId !== o.value,
+              })),
+            ]"
+          />
           <input
             v-else
             :id="`${formId}-${f.key}`"
@@ -443,9 +441,9 @@ onMounted(() => {
 </template>
 <style scoped lang="scss">
 .edit-form {
-  padding: 32px;
+  padding: clamp(17px, 2.4vw, 36px);
   margin-bottom: 24px;
-  border-color: var(--accent);
+  box-shadow: var(--glint), var(--shadow);
   scroll-margin-top: 100px;
 }
 .protected-note {
@@ -464,7 +462,8 @@ onMounted(() => {
   margin-bottom: 24px;
   h3 {
     margin: 0;
-    font-size: 17px;
+    letter-spacing: -0.038em;
+    font-size: clamp(21px, 1.6vw, 28px);
   }
 }
 .close-button {
@@ -477,7 +476,7 @@ onMounted(() => {
 .field-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 26px 32px;
+  gap: 24px clamp(16px, 2.2vw, 32px);
 }
 .field {
   min-width: 0;
@@ -496,7 +495,7 @@ onMounted(() => {
   select {
     width: 100%;
     min-width: 0;
-    font-size: 14px;
+    font-size: 16px;
   }
   textarea {
     resize: vertical;
@@ -505,7 +504,7 @@ onMounted(() => {
   small {
     font-size: 14px;
     color: var(--muted);
-    line-height: 1.65;
+    line-height: 1.48;
     max-width: 76ch;
   }
   &.wide {
@@ -557,7 +556,7 @@ input[type="checkbox"] {
     font-size: 14px;
     cursor: pointer;
     &:has(input:checked) {
-      border-color: var(--accent);
+      box-shadow: var(--glint), var(--shadow);
       background: var(--accent-soft);
     }
   }
@@ -623,7 +622,7 @@ input[type="checkbox"] {
     padding: 20px 16px;
   }
   .form-heading h3 {
-    font-size: 15px;
+    font-size: 21px;
   }
   .form-actions > span {
     flex-basis: 100%;

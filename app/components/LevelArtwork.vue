@@ -1,26 +1,9 @@
 <script setup lang="ts">
 import type { Level } from "#shared/types/domain";
+import { levelThumbnail } from "~/lib/levelThumbnail";
 const props = defineProps<{ level: Level; eager?: boolean }>();
 const failed = ref(false);
-const thumbnail = computed(() => {
-  if (props.level.previewImage) return props.level.previewImage;
-  try {
-    const url = new URL(props.level.showcaseVideo || props.level.video),
-      host = url.hostname.replace(/^www\./, "");
-    const id =
-      host === "youtu.be"
-        ? url.pathname.slice(1).split("/")[0]
-        : ["youtube.com", "m.youtube.com"].includes(host)
-          ? url.searchParams.get("v") ||
-            url.pathname.match(/^\/(?:embed|shorts)\/([^/]+)/)?.[1]
-          : null;
-    return id && /^[\w-]{11}$/.test(id)
-      ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
-      : null;
-  } catch {
-    return null;
-  }
-});
+const thumbnail = computed(() => levelThumbnail(props.level));
 watch(
   () => [
     props.level.previewImage,

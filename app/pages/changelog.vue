@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { hasLevelPage } from "#shared/utils/rating";
 import type { Permission } from "#shared/types/domain";
+const { playful } = useDesign();
 const { data: catalog } = await useCatalog();
 const { showAdminControls } = useAdminView();
 const { data: account } = useNuxtData<{
@@ -55,8 +56,8 @@ async function removeSelected() {
 }
 const labels: Record<string, string> = {
   level: "Уровни",
-  "player-rating": "Рейтинг игроков",
-  "district-rating": "Рейтинг районов",
+  "player-rating": "Игроки",
+  "district-rating": "Районы",
 };
 function link(eventKind: string, id: number | null) {
   if (!id) return null;
@@ -103,32 +104,59 @@ const groups = computed(() => {
   }
   return result;
 });
+const toolbar = ref<HTMLElement>();
+function turnToPage(next: number) {
+  page.value = next;
+  toolbar.value?.focus({ preventScroll: true });
+  toolbar.value?.scrollIntoView({
+    block: "start",
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "instant"
+      : "smooth",
+  });
+}
+const levels = computed(
+  () =>
+    new Map(catalog.value?.levels.map((level) => [level.id, level] as const)),
+);
+const players = computed(
+  () =>
+    new Map(
+      catalog.value?.players
+        .filter((player) => !player.hidden)
+        .map((player) => [player.id, player] as const),
+    ),
+);
 useHead({ title: "История изменений · СПб Demonlist" });
 </script>
 <template>
-  <section class="changelog-page">
+  <section class="changelog-page" :class="{ playful }">
     <header class="page-heading">
       <div>
         <h1>История изменений</h1>
-        <p class="page-intro">
-          Перестановки уровней и изменения мест игроков и районов.
-        </p>
       </div>
-      <span class="timezone"><AppIcon name="clock" />Время московское</span>
-    </header>
-    <div class="history-toolbar">
-      <label
-        >Тип события<select v-model="kind">
-          <option v-for="(name, key) in labels" :key="key" :value="key">
-            {{ name }}
-          </option>
-        </select></label
+      <span class="timezone"
+        ><AppIcon name="clock" :size="17" />Московское время</span
       >
-      <label
-        >Поиск<input
+    </header>
+    <div class="history-toolbar" ref="toolbar" tabindex="-1">
+      <div class="segmented" role="group" aria-label="Тип события">
+        <button
+          v-for="(label, key) in labels"
+          :key="key"
+          type="button"
+          :aria-pressed="kind === key"
+          @click="kind = key"
+        >
+          {{ label }}
+        </button>
+      </div>
+      <label class="search-field"
+        ><AppIcon name="search" :size="19" /><input
           v-model="search"
           type="search"
-          placeholder="Уровень, игрок или район"
+          placeholder="Поиск по событиям"
+          aria-label="Поиск по событиям"
       /></label>
     </div>
     <template v-if="canEdit">
@@ -177,14 +205,31 @@ useHead({ title: "История изменений · СПб Demonlist" });
     <div class="timeline" :aria-busy="status === 'pending'">
       <section v-for="group in groups" :key="group.date" class="day-group">
         <h2>{{ group.date }}</h2>
-        <ol>
+        <ol role="list">
           <li
             v-for="c in group.events"
             :key="c.id"
             class="event"
             :class="{ 'needs-review': c.kind === 'record-review' }"
           >
-            <span class="event-icon"><AppIcon :name="icon(c.kind)" /></span>
+            <div class="event-figure" aria-hidden="true">
+              <LevelArtwork
+                v-if="
+                  c.kind === 'level' && c.entityId && levels.has(c.entityId)
+                "
+                :level="levels.get(c.entityId)!"
+              />
+              <UserAvatar
+                v-else-if="
+                  c.kind === 'player-rating' &&
+                  c.entityId &&
+                  players.has(c.entityId)
+                "
+                :name="players.get(c.entityId)!.name"
+                :url="players.get(c.entityId)!.avatar"
+              />
+              <AppIcon v-else :name="icon(c.kind)" />
+            </div>
             <div class="event-content">
               <div class="event-meta">
                 <label v-if="canEdit" class="select-event"
@@ -226,13 +271,20 @@ useHead({ title: "История изменений · СПб Demonlist" });
         Попробуйте другой запрос или тип события.
       </p>
     </div>
-    <nav class="history-pagination" aria-label="Страницы истории">
-      <button :disabled="page === 1 || status === 'pending'" @click="page--">
+    <nav
+      v-if="page > 1 || (data?.length ?? 0) >= 50"
+      class="history-pagination"
+      aria-label="Страницы истории"
+    >
+      <button
+        :disabled="page === 1 || status === 'pending'"
+        @click="turnToPage(page - 1)"
+      >
         <AppIcon name="chevron" />Назад</button
-      ><span>Страница {{ page }}</span
+      ><span aria-live="polite">Страница {{ page }}</span
       ><button
         :disabled="(data?.length ?? 0) < 50 || status === 'pending'"
-        @click="page++"
+        @click="turnToPage(page + 1)"
       >
         Далее<AppIcon name="chevron" />
       </button>
@@ -240,269 +292,329 @@ useHead({ title: "История изменений · СПб Demonlist" });
   </section>
 </template>
 <style scoped lang="scss">
-.batch-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 24px;
+.changelog-page {
+  max-width: 1080px;
+  margin: auto;
 }
+.page-heading {
+  align-items: center;
+}
+.timezone,
+.event-meta,
+.batch-toolbar,
+.select-event,
 .batch-toolbar label,
-.select-event {
-  display: inline-flex;
+.batch-confirm,
+.history-pagination {
+  display: flex;
   align-items: center;
-  gap: 9px;
-}
-.batch-toolbar input,
-.select-event input {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-}
-.batch-confirm {
-  padding: 20px;
-  margin-bottom: 24px;
-  button {
-    margin-right: 10px;
-  }
-}
-.page-heading h1 {
-  margin-bottom: 12px;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .timezone {
   color: var(--muted);
-  display: inline-flex;
-  gap: 7px;
-  align-items: center;
-  font-size: 15px;
-  white-space: nowrap;
-  svg {
-    width: 15px;
-    height: 15px;
-  }
+  font-size: 14px;
 }
 .history-toolbar {
   display: flex;
-  align-items: flex-end;
-  gap: 20px;
+  align-items: center;
   justify-content: space-between;
-  padding: 23px 0;
-  margin: 20px 0 30px;
-  border-bottom: 1px solid var(--line);
-  label {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    color: var(--muted);
-    font-size: 14px;
-  }
-  select {
-    min-width: 220px;
-    color: var(--text);
-  }
-  p {
-    color: var(--muted);
-    margin: 0 0 10px;
-    font-size: 14px;
-  }
+  gap: 16px;
+  margin-bottom: clamp(28px, 4vw, 48px);
+  scroll-margin-top: calc(var(--header) + 10px);
+  outline: 0;
+}
+.search-field {
+  width: min(360px, 100%);
+}
+.segmented {
+  background: var(--glass);
+  box-shadow: var(--glint), var(--lift);
+}
+.segmented [aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.batch-toolbar,
+.batch-confirm {
+  justify-content: space-between;
+  margin: 16px 0;
+}
+.batch-confirm p {
+  flex-basis: 100%;
+}
+.batch-toolbar button,
+.batch-confirm button:first-of-type {
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 .timeline {
-  max-width: 1100px;
+  display: grid;
+  gap: 40px;
+  transition: opacity 0.25s;
+}
+.timeline[aria-busy="true"] {
+  opacity: 0.64;
 }
 .day-group {
   display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
-  gap: 28px;
-  h2 {
-    font-family: inherit;
-    font-weight: 600;
-    font-size: 18px;
-    color: var(--text);
-    margin: 10px 0 0;
-  }
-  ol {
-    list-style: none;
-    padding: 0;
-    margin: 0 0 25px;
-  }
+  grid-template-columns: clamp(174px, 20vw, 242px) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+h2 {
+  font-size: clamp(19px, 1.8vw, 25px);
+  position: sticky;
+  top: calc(var(--header) + 16px);
+  padding: 22px 0 0;
+}
+ol {
+  list-style: none;
+  padding: 0;
+  position: relative;
 }
 .event {
-  display: flex;
   position: relative;
+  display: flex;
+  align-items: flex-start;
   gap: 18px;
-  padding-bottom: 28px;
-  &::before {
-    content: "";
-    position: absolute;
-    top: 34px;
-    bottom: 0;
-    left: 16px;
-    width: 1px;
-    background: var(--line);
-  }
-  &:last-child::before {
-    display: none;
-  }
+  padding: 20px 0;
+  isolation: isolate;
 }
-.event-icon {
+.event:before {
+  content: "";
+  position: absolute;
+  top: 25px;
+  left: -32px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 2px solid color-mix(in srgb, var(--accent) 50%, var(--surface-raised));
+  box-shadow: 0 0 0 5px var(--bg);
+  transition: background 0.3s;
+}
+.event:not(:last-child):after {
+  content: "";
+  position: absolute;
+  top: 35px;
+  bottom: -20px;
+  left: -28px;
+  background: var(--line);
+  width: 1px;
+  z-index: -1;
+}
+.event:first-child:before,
+.event:has(a:hover):before {
+  background: var(--signal);
+  border-color: var(--signal);
+}
+.event + .event {
+  border-top: 1px solid var(--line);
+}
+.event-figure {
   display: grid;
   place-items: center;
-  flex-shrink: 0;
-  width: 34px;
-  height: 34px;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  color: var(--warm);
-  background: var(--surface);
-  svg {
-    width: 16px;
-    height: 16px;
-  }
+  flex: none;
+  width: 84px;
+  height: 48px;
+  align-self: flex-start;
+  border-radius: 12px;
+  overflow: hidden;
+  color: var(--muted);
 }
-.needs-review .event-icon {
-  color: var(--warm);
+.event-figure:has(.level-artwork) {
+  box-shadow: var(--lift);
+}
+.event-figure img {
+  width: 48px;
+  height: 48px;
 }
 .event-content {
-  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr max-content;
   min-width: 0;
-  padding: 4px 0 0;
+  flex: 1;
+  align-items: start;
+  gap: 8px 14px;
 }
 .event-meta {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 15px;
+  grid-area: 1/2;
+  white-space: nowrap;
+  justify-content: flex-end;
+  font-family: var(--numeric);
+  font-variant-numeric: tabular-nums;
   font-size: 14px;
   color: var(--muted);
-  time {
-    font-variant-numeric: tabular-nums;
-  }
+  margin-top: 4px;
+}
+.select-event {
+  font-size: 12px;
+  cursor: pointer;
+}
+.event-meta > span {
+  display: none;
 }
 .event-title {
-  margin: 9px 0;
-  white-space: pre-wrap;
+  grid-area: 1/1;
+  min-width: 0;
+  font-size: clamp(16px, 1.37vw, 19px);
+  font-weight: 530;
+  line-height: 1.43;
+  letter-spacing: -0.03em;
   overflow-wrap: anywhere;
-  font-size: 16px;
-  line-height: 1.65;
-  a {
-    color: var(--text);
-    text-decoration: none;
-    &:hover {
-      color: var(--accent);
-    }
-  }
+  align-self: center;
 }
-.event details {
-  margin-top: 12px;
-  summary {
-    cursor: pointer;
-    color: var(--muted);
-    font-size: 14px;
-    width: fit-content;
-    &:hover {
-      color: var(--text);
-    }
-  }
+.event-title a:hover {
+  color: var(--accent);
 }
-.change-data {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 12px;
-  > div {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 12px;
-    min-width: 0;
-  }
-  span {
-    font-size: 14px;
-    color: var(--muted);
-  }
-  pre {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    font-size: 14px;
-    line-height: 1.6;
-    margin: 10px 0 0;
-  }
+.event-content > :last-child:not(.event-title) {
+  grid-column: 1/-1;
 }
 .empty-history {
-  padding: 45px 25px;
   text-align: center;
-  > svg {
-    width: 28px;
-    height: 28px;
-    color: var(--muted);
-  }
   h2 {
-    font-size: 16px;
-  }
-  p {
-    color: var(--muted);
-    font-size: 15px;
-  }
-  button {
-    margin-top: 15px;
+    position: static;
+    padding: 8px 0;
   }
 }
 .history-pagination {
-  border-top: 1px solid var(--line);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-top: 22px;
-  margin-top: 10px;
-  span {
-    color: var(--muted);
+  justify-content: center;
+  gap: 20px;
+  margin-top: 38px;
+  font-size: 14px;
+}
+.history-pagination button:first-child svg {
+  transform: rotate(180deg);
+}
+.playful {
+  h1 {
+    font-family: var(--display);
+    font-size: clamp(31px, 4.35vw, 62px);
+    font-weight: var(--display-weight);
+    line-height: 1.2;
+  }
+  h2 {
+    color: var(--accent);
+    transform: rotate(-3deg);
+  }
+  ol {
+    padding: 6px clamp(16px, 2.4vw, 34px);
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow), var(--glint);
+  }
+  .event:before,
+  .event:after {
+    display: none;
+  }
+  .event-figure {
+    transform: rotate(-4deg);
+    transition: transform 0.35s var(--spring);
+  }
+  .event:nth-child(even) .event-figure {
+    transform: rotate(4deg);
+  }
+  .event:has(a:hover) .event-figure {
+    transform: rotate(0) scale(1.09);
+  }
+}
+@media (min-width: 861px) {
+  .changelog-page:not(.playful) .day-group {
+    gap: 52px;
+  }
+}
+@media (max-width: 860px) {
+  .page-heading {
+    flex-direction: column;
+    align-items: start;
+  }
+  .day-group {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  h2 {
+    position: static;
+    padding: 0;
+  }
+  .changelog-page:not(.playful) ol {
+    margin-left: 32px;
+  }
+  .playful h2 {
+    transform-origin: left center;
+    transform: rotate(-1deg);
+  }
+}
+@media (max-width: 660px) {
+  .history-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
+  }
+  .search-field {
+    width: 100%;
+  }
+  .segmented button {
+    flex: 1;
     font-size: 14px;
   }
-  button {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    svg {
-      width: 14px;
-      height: 14px;
-    }
-    &:first-child svg {
-      transform: rotate(180deg);
-    }
-  }
-}
-@media (max-width: 750px) {
-  .day-group {
-    grid-template-columns: 1fr;
-    gap: 18px;
-  }
-  .history-toolbar {
-    flex-wrap: wrap;
-    gap: 12px;
-    p {
-      margin: 0;
-    }
-  }
-  .day-group h2 {
-    color: var(--text);
-    margin-top: 5px;
-  }
-}
-@media (max-width: 450px) {
-  .history-toolbar label {
-    width: 100%;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
+  .changelog-page:not(.playful) ol {
+    margin-left: 15px;
   }
   .event {
     gap: 12px;
+    padding: 16px 0;
   }
-  .change-data {
-    grid-template-columns: 1fr;
+  .event:before {
+    left: -18px;
+    top: 22px;
+    width: 7px;
+    height: 7px;
+  }
+  .event:not(:last-child):after {
+    left: -15px;
+    top: 35px;
+    bottom: -16px;
+  }
+  .event-content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .event-title {
+    grid-area: 2/1;
+    font-size: 15px;
+  }
+  .event-meta {
+    grid-area: 1/1;
+    justify-content: space-between;
+    margin: 0;
+    font-size: 12px;
+  }
+  .event-figure {
+    width: 62px;
+    height: 38px;
+    border-radius: 9px;
+  }
+  .event-figure img {
+    height: 38px;
+    width: 38px;
+  }
+  .history-pagination {
+    gap: 9px;
+    font-size: 13px;
+  }
+  .history-pagination button {
+    font-size: 14px;
+    padding: 9px 12px;
+  }
+}
+@media (max-width: 375px) {
+  .event-figure {
+    display: none;
+  }
+  .history-pagination button {
+    padding: 9px 7px;
+    gap: 4px;
   }
 }
 </style>

@@ -182,25 +182,32 @@ function applyFilters() {
     <form class="audit-filters" @submit.prevent="applyFilters">
       <label>
         Администратор
-        <select v-model="filters.actorId">
-          <option value="">Все администраторы</option>
-          <option
-            v-for="actor in data?.actors"
-            :key="actor.id"
-            :value="String(actor.id)"
-          >
-            {{ actor.name }}
-          </option>
-        </select>
+        <ChoiceMenu
+          label="Администратор"
+          v-model="filters.actorId"
+          :options="[
+            { value: '', label: 'Все администраторы' },
+            ...(data?.actors ?? []).map((a) => ({
+              value: String(a.id),
+              label: a.name,
+              avatar: null,
+            })),
+          ]"
+        />
       </label>
       <label>
         Действие
-        <select v-model="filters.kind">
-          <option value="">Все действия</option>
-          <option v-for="kind in data?.kinds" :key="kind" :value="kind">
-            {{ kindLabels[kind] || kind }}
-          </option>
-        </select>
+        <ChoiceMenu
+          label="Действие"
+          v-model="filters.kind"
+          :options="[
+            { value: '', label: 'Все действия' },
+            ...(data?.kinds ?? []).map((kind) => ({
+              value: kind,
+              label: kindLabels[kind] || kind,
+            })),
+          ]"
+        />
       </label>
       <label class="audit-search">
         Поиск
@@ -224,7 +231,7 @@ function applyFilters() {
     </p>
     <div
       v-else-if="data?.items.length"
-      class="table-wrap"
+      class="table-wrap panel"
       tabindex="0"
       :aria-busy="status === 'pending'"
     >
@@ -316,8 +323,14 @@ function applyFilters() {
     font-size: 14px;
   }
 }
+.admin-audit {
+  container: audit / inline-size;
+}
+.table-wrap {
+  padding: 4px 8px;
+}
 table {
-  min-width: 700px;
+  min-width: 0;
   font-size: 14px;
   th,
   td {
@@ -359,6 +372,54 @@ table {
     font-variant-numeric: tabular-nums;
   }
 }
+@container audit (max-width:760px) {
+  .table-wrap {
+    padding: 0 18px;
+    table,
+    tbody {
+      display: block;
+    }
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    tr {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px 14px;
+      padding-block: 18px;
+    }
+    tr:not(:last-child) {
+      border-bottom: 1px solid var(--line);
+    }
+    td {
+      padding: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      border-bottom: none;
+      max-width: none;
+    }
+    .audit-date {
+      font-size: 13px;
+    }
+    .audit-actor {
+      font-weight: 665;
+    }
+    td:nth-child(n + 3) {
+      flex: 1 0 100%;
+      min-width: 0;
+    }
+    td:nth-child(3) {
+      font-size: 16px;
+    }
+    .audit-fields {
+      font-size: 13px;
+    }
+  }
+}
 @media (max-width: 540px) {
   .audit-filters label {
     min-width: 100%;
@@ -371,12 +432,25 @@ table {
   max-height: 92dvh;
   background: var(--surface);
   color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 22px;
+  border: 0;
+  border-radius: var(--radius);
+  padding: clamp(18px, 3vw, 34px);
+  box-shadow: var(--glint), var(--floating);
 }
 .audit-dialog::backdrop {
-  background: #061424aa;
+  background: rgb(var(--umber) / 0.45);
+  backdrop-filter: blur(4px);
+}
+.audit-dialog h2 {
+  font-size: clamp(20px, 2.4vw, 32px);
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+  line-height: 1.14;
+}
+.audit-dialog header + p {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 8px;
 }
 .audit-dialog header {
   display: flex;
@@ -402,6 +476,10 @@ table {
   padding-block: 6px;
   border-bottom: 1px solid var(--line);
 }
+.audit-values > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .audit-values del {
   color: var(--muted);
   text-decoration: none;
@@ -411,6 +489,9 @@ table {
   font-weight: 600;
 }
 .audit-open {
+  padding: 8px 13px;
+  background: var(--accent-soft);
+  color: var(--accent);
   display: block;
   margin-top: 8px;
   font-size: 13px;

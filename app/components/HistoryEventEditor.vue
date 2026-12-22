@@ -152,19 +152,12 @@ async function submit(remove = false) {
           >
             <legend>{{ side === "from" ? "Было" : "Стало" }}</legend>
             <label v-if="type === 'levels'"
-              >Раздел<select
+              >Раздел<ChoiceMenu
+                label="Раздел"
                 v-model="positions[`${side}Tier`]"
                 @change="changeTier(side)"
-              >
-                <option
-                  v-for="tier in tiers"
-                  :key="tier.value ?? 'none'"
-                  :value="tier.value"
-                >
-                  {{ tier.label }}
-                </option>
-              </select></label
-            >
+                :options="tiers"
+            /></label>
             <label
               v-if="
                 type === 'ratings' ||

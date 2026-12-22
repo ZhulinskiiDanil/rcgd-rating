@@ -7,7 +7,6 @@ const open = ref(false),
   error = ref("");
 const kind = ref("level"),
   entityId = ref<number | null>(null),
-  search = ref(""),
   title = ref("");
 const dateTime = ref("");
 const labels: Record<string, string> = {
@@ -25,15 +24,10 @@ const entities = computed(() => {
             (district) =>
               district.completionCount || district.legacyCompletionCount,
           );
-  return (rows ?? [])
-    .filter((row) =>
-      row.name.toLocaleLowerCase().includes(search.value.toLocaleLowerCase()),
-    )
-    .sort((a, b) => a.name.localeCompare(b.name, "ru"));
+  return [...(rows ?? [])].sort((a, b) => a.name.localeCompare(b.name, "ru"));
 });
 watch(kind, () => {
   entityId.value = null;
-  search.value = "";
 });
 function start() {
   dateTime.value = new Date()
@@ -73,41 +67,27 @@ async function save() {
       <h2>Новое событие</h2>
       <fieldset :disabled="busy">
         <label
-          >Тип события<select v-model="kind">
-            <option
-              v-for="(label, value) in labels"
-              :key="value"
-              :value="value"
-            >
-              {{ label }}
-            </option>
-          </select></label
-        >
-        <label
-          >Найти
-          {{
-            kind === "level"
-              ? "уровень"
-              : kind === "player-rating"
-                ? "игрока"
-                : "район"
-          }}<input
-            v-model="search"
-            type="search"
-            placeholder="Название или ник"
+          >Тип события<ChoiceMenu
+            label="Тип события"
+            v-model="kind"
+            :options="
+              Object.entries(labels).map(([value, label]) => ({ value, label }))
+            "
         /></label>
         <label
-          >Ссылка на страницу<select v-model="entityId">
-            <option :value="null">Без ссылки</option>
-            <option
-              v-for="entity in entities"
-              :key="entity.id"
-              :value="entity.id"
-            >
-              {{ entity.name }} · ID {{ entity.id }}
-            </option>
-          </select></label
-        >
+          >Ссылка на страницу<ChoiceMenu
+            label="Ссылка на страницу"
+            v-model="entityId"
+            search="Название, ник или ID"
+            :options="[
+              { value: null, label: 'Без ссылки' },
+              ...entities.map((entity) => ({
+                value: entity.id,
+                label: entity.name,
+                hint: 'ID ' + entity.id,
+              })),
+            ]"
+        /></label>
         <label
           >Текст события<textarea
             v-model="title"

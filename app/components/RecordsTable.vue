@@ -12,6 +12,7 @@ import { formatCompletionDate } from "#shared/utils/victors";
 type PublicRecord = Omit<RecordEntry, "note"> & { fromSheet?: boolean };
 const props = defineProps<{
   records: PublicRecord[];
+  singleLevel?: boolean;
   players: (Player & { avatar?: string | null })[];
   levels: Level[];
   districts?: District[];
@@ -48,7 +49,7 @@ function regionalMark(record: PublicRecord) {
     <table class="records-table">
       <thead>
         <tr>
-          <th>Игрок / уровень</th>
+          <th>{{ singleLevel ? "Игрок" : "Игрок и уровень" }}</th>
           <th>Результат</th>
           <th>Дата</th>
           <th><span class="video-heading">Видео</span></th>
@@ -84,12 +85,12 @@ function regionalMark(record: PublicRecord) {
                   ><AppIcon name="check" :size="13" />Верифер</small
                 >
                 <NuxtLink
-                  v-if="linkedLevels.has(r.levelId)"
+                  v-if="!singleLevel && linkedLevels.has(r.levelId)"
                   :to="`/levels/${r.levelId}`"
                   class="level-name"
                   >{{ levelMap.get(r.levelId)?.name || "Уровень" }}</NuxtLink
                 >
-                <span v-else class="level-name">{{
+                <span v-else-if="!singleLevel" class="level-name">{{
                   levelMap.get(r.levelId)?.name || "Уровень"
                 }}</span>
                 <small v-if="r.isFirstRk" class="rk-victor">Первый в РК</small>
@@ -141,7 +142,11 @@ function regionalMark(record: PublicRecord) {
                 :label="`Редактировать рекорд ${playerMap.get(r.playerId)?.name || ''}`"
                 compact
               />
-              <EntityDeleteButton resource="records" :entity-id="r.id" />
+              <EntityDeleteButton
+                compact
+                resource="records"
+                :entity-id="r.id"
+              />
             </div>
           </td>
         </tr>
@@ -158,208 +163,231 @@ function regionalMark(record: PublicRecord) {
   </div>
 </template>
 <style scoped lang="scss">
-.verifier-mark {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--success);
-  font-size: 12px;
-}
-.rk-victor {
-  color: var(--muted);
-  font-size: 12px;
-}
 .records-wrap {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
+  min-width: 0;
 }
 .records-table {
-  width: 100%;
-  th {
-    background: transparent;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--muted);
-    padding: 17px 20px;
-    white-space: nowrap;
-  }
+  th,
   td {
-    padding: 20px;
-    vertical-align: middle;
+    padding: 14px 11px;
   }
-  tbody tr:last-child td {
-    border-bottom: 0;
+  th:first-child,
+  td:first-child {
+    padding-left: 0;
   }
+  th:last-child,
+  td:last-child {
+    text-align: right;
+    padding-right: 1px;
+  }
+  th:last-child {
+    width: 1%;
+  }
+  td:first-child {
+    width: 43%;
+  }
+  td:nth-child(2) {
+    min-width: 110px;
+  }
+}
+.record-person,
+.record-actions,
+.result > span,
+.verifier-mark {
+  display: flex;
+  align-items: center;
 }
 .record-person {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 140px;
-  > img {
-    flex-shrink: 0;
-    width: 38px;
-    height: 38px;
-    border-radius: 9px;
+  gap: 13px;
+  img {
+    width: 43px;
+    height: 43px;
   }
   > div {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    line-height: 1.3;
+  }
+  .player-name {
+    font-size: 18px;
+    font-weight: 655;
+    letter-spacing: -0.035em;
   }
 }
-.player-name {
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 500;
-  text-decoration: none;
-  &:hover {
-    color: var(--accent);
-  }
+.level-name,
+.rk-victor,
+.verifier-mark {
+  font-size: 13px;
+  margin-top: 3px;
+  font-weight: 505;
+}
+.level-name,
+.rk-victor {
+  display: block;
 }
 .level-name {
-  font-size: 13px;
   color: var(--muted);
-  text-decoration: none;
-  &:hover {
-    color: var(--accent);
-  }
+}
+.rk-victor,
+.first-note {
+  color: var(--warm);
+}
+.verifier-mark {
+  color: var(--success);
+  gap: 5px;
 }
 .result {
-  min-width: 66px;
-  max-width: 100px;
-  color: var(--warm);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
   > span {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font-weight: 600;
-    font-size: 16px;
-    font-variant-numeric: tabular-nums;
+    font: 600 16px var(--numeric);
+    gap: 4px;
     svg {
-      width: 13px;
-      height: 13px;
+      width: 17px;
+      height: 17px;
     }
   }
-  &.complete {
-    color: var(--accent);
+  &.complete > span {
+    color: var(--success);
   }
-}
-.progress-track {
-  width: 100%;
-  height: 3px;
-  background: var(--line);
-  border-radius: 2px;
-  overflow: hidden;
-  margin-top: 8px;
-  span {
-    height: 100%;
-    display: block;
-    background: currentColor;
-  }
-}
-.records-table tbody tr.completed-record td {
-  border-block: 1px solid var(--success);
-  &:first-child {
-    border-left: 1px solid var(--success);
-  }
-  &:last-child {
-    border-right: 1px solid var(--success);
-  }
-}
-.records-table tbody tr.first-record td {
-  border-color: var(--warm);
-  background: color-mix(in srgb, var(--warm), transparent 94%);
 }
 .first-note {
-  display: block;
-  color: var(--warm);
   font-size: 12px;
-  margin-top: 8px;
-  line-height: 1.4;
+}
+.progress-track {
+  height: 4px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-raised);
+  width: min(90px, 100%);
+  span {
+    display: block;
+    height: 100%;
+    background: var(--water);
+    border-radius: inherit;
+  }
+}
+.complete .progress-track {
+  display: none;
 }
 .record-date {
-  white-space: nowrap;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
-  small {
-    display: block;
-    margin-top: 5px;
-    white-space: normal;
-    max-width: 150px;
-    font-size: 12px;
-  }
 }
 .record-actions {
-  display: flex;
-  align-items: center;
+  gap: 7px;
   justify-content: flex-end;
-  gap: 10px;
-}
-.video-cell {
-  text-align: right;
-  a {
-    display: inline-grid;
+  > a,
+  .no-video {
+    width: 38px;
+    height: 38px;
+    display: grid;
     place-items: center;
-    width: 40px;
-    height: 40px;
-    background: var(--surface-raised);
-    border: 1px solid var(--line);
-    border-radius: 7px;
-    color: var(--text);
+    flex-shrink: 0;
+  }
+  > a {
+    background: var(--surface);
+    border-radius: 50%;
+    box-shadow: var(--lift);
+    transition: all 0.28s var(--ease);
     &:hover {
-      color: var(--accent);
-      border-color: var(--accent);
-    }
-    svg {
-      width: 13px;
-      height: 13px;
+      transform: translateY(-2px);
+      background: var(--ink);
+      color: var(--on-ink);
     }
   }
-}
-.video-heading {
-  float: right;
-}
-.no-video {
-  color: var(--muted);
-  padding-right: 10px;
+  svg {
+    width: 18px;
+  }
+  .no-video {
+    color: var(--muted);
+  }
 }
 .empty-records {
-  border: 1px dashed var(--line);
-  border-radius: var(--radius);
-  padding: 36px 24px;
   text-align: center;
-  > svg {
-    width: 27px;
-    height: 27px;
-    color: var(--muted);
-  }
+  padding: 36px 0;
+  color: var(--muted);
   h3 {
-    font-size: 18px;
-    font-weight: 500;
-    margin: 15px 0 10px;
+    margin-block: 12px 6px;
+    color: var(--text);
   }
   p {
-    color: var(--muted);
-    font-size: 15px;
-    line-height: 1.7;
-    max-width: 420px;
-    margin: 0 auto;
+    max-width: 38ch;
+    margin: auto;
   }
 }
-@media (max-width: 650px) {
+@container (max-width: 720px) {
+  .record-actions {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 710px) {
+  .records-table,
+  tbody,
+  tr,
+  td {
+    display: block;
+  }
+  .records-table thead {
+    display: none;
+  }
+  .records-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: 3px 12px;
+    padding: 15px 0;
+    align-items: center;
+    grid-template-areas: "name number" "date links";
+  }
+  .records-table tr + tr {
+    border-top: 1px solid var(--line);
+  }
   .records-table td,
-  .records-table th {
-    padding: 13px 10px;
+  .records-table td:first-child,
+  .records-table td:nth-child(2) {
+    width: auto;
+    border: 0;
+    padding: 0;
+    min-width: 0;
+  }
+  td:first-child {
+    grid-area: name;
+  }
+  td:nth-child(2) {
+    grid-area: number;
+    justify-self: end;
+  }
+  td:nth-child(3) {
+    grid-area: date;
+  }
+  .records-table .record-date {
+    padding-left: 47px;
+    font-size: 13px;
+  }
+  td:last-child {
+    grid-area: links;
   }
   .record-person {
-    gap: 8px;
-    min-width: 125px;
-    > img {
-      width: 25px;
-      height: 25px;
+    gap: 9px;
+    img {
+      width: 38px;
+      height: 38px;
     }
+    .player-name {
+      font-size: 16px;
+    }
+  }
+  .record-actions {
+    gap: 3px;
+    flex-wrap: wrap;
+    max-width: 138px;
+  }
+  .result {
+    align-items: end;
+    max-width: 102px;
+    text-align: right;
   }
 }
 </style>

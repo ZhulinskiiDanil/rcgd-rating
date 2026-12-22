@@ -8,6 +8,7 @@ const levelLink = resolveComponent("NuxtLink");
 withDefaults(
   defineProps<{
     levels: Level[];
+    view?: "tiles" | "list";
     legacy?: boolean;
     victors?: Record<number, RegionalFirstVictor[]>;
     completed?: Set<number>;
@@ -28,12 +29,18 @@ withDefaults(
     firstRegionLabel?: string;
   }>(),
   {
+    view: "list",
     victors: () => ({}),
     completed: () => new Set<number>(),
     first: () => new Set<number>(),
     results: () => ({}),
   },
 );
+const rankLabel = (level: Level, position?: number | null) => {
+  if (level.status === "legacy") return "Legacy";
+  const rank = position ?? level.localRank;
+  return rank ? "#" + formatPosition(rank) : "—";
+};
 const exitDate = (date: string | null) =>
   date
     ? new Date(date).toLocaleDateString("ru-RU", { timeZone: "Europe/Moscow" })
@@ -42,15 +49,16 @@ const exitDate = (date: string | null) =>
 <template>
   <div
     class="level-list"
-    :class="{ 'with-victors': Object.keys(victors).length > 0 }"
+    :class="[view, { 'with-victors': Object.keys(victors).length > 0 }]"
   >
-    <div v-if="levels.length" class="list-heading">
+    <div v-if="levels.length && view === 'list'" class="list-heading">
       <span>Место</span><span>Уровень</span
       ><span class="winners-column">Первые прохождения</span
-      ><span>{{ legacy ? "Дата выхода" : "Глобал" }}</span>
+      ><span>{{ legacy ? "Дата выхода" : "Global Demonlist" }}</span>
     </div>
     <div
-      v-for="level in levels"
+      v-for="(level, i) in levels"
+      :data-level="level.id"
       :key="level.id"
       class="level-entry"
       :class="{
@@ -65,21 +73,16 @@ const exitDate = (date: string | null) =>
         class="level-row"
         :class="{ 'top-rank': level.localRank === 1 }"
       >
-        <span class="rank">{{
-          level.status === "legacy"
-            ? "—"
-            : (results[level.id]?.position ?? level.localRank)
-              ? "#" +
-                formatPosition(
-                  (results[level.id]?.position ?? level.localRank)!,
-                )
-              : "—"
+        <span class="rank" :class="{ archive: level.status === 'legacy' }">{{
+          rankLabel(level, results[level.id]?.position)
         }}</span>
-        <span class="thumbnail"><LevelArtwork :level="level" /></span>
+        <span class="thumbnail"
+          ><LevelArtwork :level="level" :eager="i < 3"
+        /></span>
         <span class="level-info"
           ><strong>{{ level.name }}</strong
           ><span>{{ level.creator || "Автор не указан" }}</span>
-          <small v-if="results[level.id]?.equivalent"
+          <small class="equal" v-if="results[level.id]?.equivalent"
             >Приравнен к {{ results[level.id]?.equivalent }}</small
           >
           <small v-if="results[level.id]?.isVerifier" class="verified-name"
@@ -95,7 +98,10 @@ const exitDate = (date: string | null) =>
             >{{ formatCompletionDate(results[level.id]!.achievedAt!) }}</time
           ></span
         >
-        <span class="winners-column">
+        <span
+          class="winners-column"
+          v-if="victors[level.id]?.some((row) => row.victors.length)"
+        >
           <VictorLines v-if="victors[level.id]" :rows="victors[level.id]!" />
         </span>
         <span class="level-numbers"
@@ -104,8 +110,9 @@ const exitDate = (date: string | null) =>
           ><span class="global-rank"
             ><template v-if="legacy">{{ exitDate(level.exitedAt) }}</template
             ><template v-else-if="level.globalRank"
-              >#{{ level.globalRank }} <span class="global-label">Global</span
-              ><span class="mobile-global-label">GDL</span></template
+              ><abbr title="Global Demonlist">GDL</abbr> #{{
+                level.globalRank
+              }}</template
             ><template v-else>—</template></span
           ></span
         ><AppIcon class="row-chevron" name="chevron" :size="15" />
@@ -119,6 +126,7 @@ const exitDate = (date: string | null) =>
             rel="noopener noreferrer"
             class="record-video"
             title="Смотреть рекорд"
+            aria-label="Смотреть рекорд"
             ><AppIcon name="play" :size="17" /></a
           ><EntityEditButton
             resource="records"
@@ -154,402 +162,619 @@ const exitDate = (date: string | null) =>
 </template>
 <style scoped lang="scss">
 .level-list {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  overflow: hidden;
-  background: var(--surface);
+  --state: transparent;
+  --card-pad: 11px;
+  position: relative;
+  min-width: 0;
 }
 .level-entry {
-  display: flex;
-  align-items: center;
-  border-top: 1px solid var(--line);
-}
-.row-actions {
-  padding-right: 16px;
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  &:empty {
-    display: none;
+  min-width: 0;
+  position: relative;
+  &.completed {
+    --state: var(--success);
+  }
+  &.first {
+    --state: #db9e22;
+  }
+  &.progress {
+    --state: var(--water);
   }
 }
-.level-entry.completed {
-  box-shadow: inset 4px 0 var(--success);
-}
-.level-entry.first {
-  box-shadow: inset 4px 0 var(--warm);
-}
-.level-entry.progress {
-  box-shadow: inset 4px 0 var(--accent);
-}
-.level-numbers {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  white-space: nowrap;
-  font-size: 13px;
-}
-.result-percent {
-  color: var(--success);
-  font-size: 1.25em;
-  font-weight: 600;
-}
-.progress .result-percent {
-  color: var(--accent);
-}
-.level-info time {
-  color: var(--muted);
-  font-size: 12px;
-}
-.record-video {
-  display: inline-flex;
-  padding: 8px;
-}
-.victor-line > span {
-  font-weight: 600;
-}
-.list-heading {
-  display: grid;
-  grid-template-columns: 73px 1fr 105px;
-  padding: 15px 24px;
-  font-size: 12px;
-  color: var(--muted);
-  background: var(--surface-raised);
-}
-.list-heading span:last-child {
-  text-align: right;
-  padding-right: 25px;
-}
 .level-row {
-  flex: 1;
+  color: var(--text);
   min-width: 0;
-  display: grid;
-  grid-template-columns: 52px 160.8px minmax(0, 1fr) auto 15px;
-  gap: 20px;
-  align-items: center;
-  padding: 19px 22px;
-  min-height: 112px;
-  transition: background 0.15s;
+  background: var(--surface);
+  background-image: linear-gradient(
+    112deg,
+    color-mix(in srgb, var(--state) 11%, transparent),
+    transparent 54%
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--state) 27%, transparent);
 }
-.level-row:hover {
-  background: var(--surface-raised);
-}
-.rank {
-  font-size: 25px;
-  color: var(--muted);
-  font-weight: 600;
-  letter-spacing: -0.045em;
-}
-.top-rank .rank {
-  color: var(--accent);
+.level-entry:is(.completed, .progress, .first) .level-info > strong::before {
+  content: "";
+  display: inline-block;
+  width: 0.44em;
+  height: 0.44em;
+  vertical-align: middle;
+  border-radius: 50%;
+  margin: 0 0.36em 0.125em 0;
+  background: var(--state);
 }
 .thumbnail {
   display: block;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  border-radius: 9px;
+  position: relative;
   overflow: hidden;
+  border-radius: var(--radius-sm);
+  aspect-ratio: 16/9;
+}
+.thumbnail :deep(img) {
+  transition: scale 0.63s var(--ease);
+}
+a.level-row:hover {
+  .thumbnail :deep(img) {
+    scale: 1.046;
+  }
+  strong {
+    color: var(--accent);
+  }
 }
 .level-info {
-  display: grid;
+  flex: 1;
   min-width: 0;
-  gap: 4px;
-}
-.level-info strong {
-  font-size: 18px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-  line-height: 1.3;
-}
-.level-info > span {
-  font-size: 13px;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.level-info small {
   display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--muted);
-  font-size: 11px;
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-.global-rank {
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  padding: 4px 9px;
-  font-size: inherit;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.mobile-global-label {
-  display: none;
-}
-.row-chevron {
-  color: var(--muted);
-}
-.empty-state h3 {
-  margin: 14px 0 6px;
-}
-.empty-state p {
-  font-size: 14px;
-  margin: 0;
-}
-@media (max-width: 1150px) {
-  .level-row {
-    grid-template-columns: 43px 126px minmax(0, 1fr) auto;
-    gap: 14px;
-    padding: 16px;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
+  > strong {
+    font-family: var(--heading);
+    font-size: clamp(20px, 1.8vw, 27px);
+    line-height: 1.13;
+    font-weight: var(--weight);
+    letter-spacing: -0.043em;
+    overflow-wrap: anywhere;
+    transition: color 0.25s;
   }
-  .thumbnail {
-    height: auto;
+  > span,
+  time {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
   }
-  .row-chevron {
-    display: none;
+  small {
+    font-size: 13px;
+    font-weight: 555;
+    line-height: 1.35;
+    color: var(--warm);
+    overflow-wrap: anywhere;
   }
-  .rank {
-    font-size: 21px;
+  .equal {
+    color: var(--accent);
   }
-  .level-info strong {
-    font-size: 16px;
-  }
-  .list-heading {
-    grid-template-columns: 56px 1fr 80px;
-    padding: 14px 16px;
-  }
-  .list-heading span:last-child {
-    padding-right: 0;
-  }
-}
-@media (max-width: 540px) {
-  .level-entry {
-    flex-wrap: wrap;
-  }
-  .row-actions {
-    width: 100%;
-    padding: 0 12px 10px;
-    justify-content: flex-end;
-  }
-  .level-row {
-    grid-template-columns: minmax(34px, max-content) 94.8px minmax(0, 1fr);
-    gap: 8px 10px;
-    padding: 16px 12px;
-    min-height: 106px;
-    position: relative;
-  }
-  .thumbnail {
-    height: auto;
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .rank {
-    grid-column: 1;
-    grid-row: 1;
-    font-size: 16px;
-    text-align: left;
-    white-space: nowrap;
-  }
-  .level-info strong {
-    font-size: 15px;
-    padding-right: 0;
-  }
-  .level-info > span {
-    font-size: 12px;
-  }
-  .level-info small {
-    font-size: 10px;
-  }
-  .level-info .victor-line {
-    display: block;
-  }
-  .global-rank {
-    position: static;
-    justify-self: start;
-    margin-top: 0;
-    padding: 0;
-    border: 0;
-    font-size: 12px;
-  }
-  .level-numbers {
-    grid-column: 2 / -1;
-    grid-row: 2;
-    justify-content: flex-end;
-    gap: 12px;
-    font-size: 12px;
-  }
-  .level-info {
-    grid-column: 3;
-    grid-row: 1;
-    padding-block: 4px;
-  }
-  .list-heading {
-    grid-template-columns: 47px 1fr 60px;
-    padding: 12px;
-  }
-  .list-heading span:last-child {
-    display: none;
-  }
-  .global-label {
-    display: none;
-  }
-  .mobile-global-label {
-    display: inline;
-  }
-}
-</style>
-<style scoped lang="scss">
-.level-list {
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-}
-.list-heading {
-  background: transparent;
-  padding: 12px 16px 14px;
-  grid-template-columns: 78px 1fr 132px;
-  font-size: 13px;
-}
-.level-row {
-  padding: 16px;
-  grid-template-columns: 58px 150px minmax(0, 1fr) auto 15px;
-  min-height: 110px;
-}
-.level-row .global-rank {
-  padding: 0;
-  background: transparent;
-  border: 0;
-  font-size: 14px;
-}
-.level-row .rank {
-  font-weight: 600;
-  letter-spacing: -0.03em;
-}
-.level-row.top-rank .rank {
-  color: var(--warm);
-}
-.level-info strong {
-  font-size: 21px;
-  letter-spacing: -0.025em;
-}
-.level-info > span {
-  font-size: 14px;
-}
-.thumbnail {
-  border-radius: 6px;
 }
 .winners-column {
-  display: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
-.with-victors .winners-column {
-  display: grid;
+.level-numbers {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  flex-direction: column;
+  gap: 4px;
+  text-align: right;
+}
+.global-rank abbr {
+  font-size: 0.82em;
+  letter-spacing: 0.015em;
+  font-weight: 700;
+  text-decoration: none;
+}
+.global-rank {
+  display: inline-flex;
+  align-items: center;
   gap: 5px;
-}
-.with-victors .list-heading {
-  grid-template-columns: 78px minmax(0, 1fr) 30% 132px;
-}
-.with-victors .level-row {
-  grid-template-columns: 58px 150px minmax(0, 1fr) 30% minmax(78px, auto) 15px;
-}
-.winners-column :deep(.victor-line) {
   font-size: 14px;
+  white-space: nowrap;
+  color: var(--muted);
 }
-.level-entry:last-of-type {
-  border-bottom: 1px solid var(--line);
+.result-percent {
+  font: 640 18px var(--numeric);
+  letter-spacing: -0.045em;
+  color: var(--success);
 }
-@media (max-width: 1050px) {
-  .level-list .level-row {
-    grid-template-columns: 52px 115px minmax(0, 1fr) auto;
-    gap: 5px 16px;
-    padding: 14px 8px;
-    min-height: 94px;
+.progress .result-percent {
+  color: var(--water);
+}
+.first .result-percent {
+  color: var(--warm);
+}
+.row-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+  align-items: center;
+  &:not(:has(button, a)) {
+    display: none;
   }
-  .level-list .list-heading {
-    grid-template-columns: 68px 1fr 85px;
-    padding-inline: 8px;
+  :deep(button),
+  .record-video {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    min-height: 0;
+    padding: 0;
+    border-radius: 13px;
+    border: 0;
+    background: var(--surface);
+    box-shadow: var(--lift), var(--glint);
   }
-  .list-heading .winners-column,
+  .record-video {
+    color: var(--text);
+  }
+  :deep(button:hover),
+  .record-video:hover {
+    background: var(--accent-soft);
+  }
+}
+.empty-state {
+  grid-column: 1/-1;
+  svg {
+    margin-bottom: 18px;
+  }
+  h3 {
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 26px;
+  .level-entry {
+    transition: transform 0.39s var(--ease);
+  }
+  .level-row {
+    position: relative;
+    height: 100%;
+    border-radius: var(--radius);
+    padding: var(--card-pad) var(--card-pad) 21px;
+    display: grid;
+    grid-template-areas: "cover cover" "title number" "victors victors";
+    grid-template-columns: minmax(0, 1fr) max-content;
+    grid-template-rows: auto 1fr auto;
+    align-items: start;
+    box-shadow:
+      var(--lift),
+      var(--glint),
+      inset 0 0 0 1px color-mix(in srgb, var(--state) 27%, transparent);
+    transition: box-shadow 0.3s;
+  }
+  .level-entry:hover {
+    transform: translateY(-4px);
+  }
+  .level-row:hover {
+    box-shadow:
+      var(--shadow),
+      var(--glint),
+      inset 0 0 0 1px color-mix(in srgb, var(--state) 27%, transparent);
+  }
+  .thumbnail {
+    grid-area: cover;
+    width: 100%;
+    border-radius: calc(var(--radius) - 8px);
+  }
+  .rank {
+    --bend: 14px;
+    position: absolute;
+    z-index: 1;
+    left: var(--card-pad);
+    top: var(--card-pad);
+    padding: 1px 14px 8px 3px;
+    background: var(--surface);
+    font-size: clamp(20px, 1.72vw, 27px);
+    font-weight: 690;
+    line-height: 1.22;
+    border-bottom-right-radius: 18px;
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      width: var(--bend);
+      height: var(--bend);
+      background: radial-gradient(
+        circle at 100% 100%,
+        transparent calc(var(--bend) - 0.8px),
+        var(--surface) var(--bend)
+      );
+    }
+    &::before {
+      left: calc(100% - 1px);
+      top: 0;
+    }
+    &::after {
+      left: 0;
+      top: calc(100% - 1px);
+    }
+    &.archive {
+      font-size: 16px;
+    }
+  }
+  .top-rank .rank {
+    color: var(--accent);
+  }
+  .level-info {
+    grid-area: title;
+    padding: 17px 0 0 9px;
+  }
+  .level-info > strong {
+    font-size: clamp(20px, 1.68vw, 27px);
+  }
+  .level-numbers {
+    grid-area: number;
+    padding: 20px 10px 0 9px;
+  }
+  .winners-column {
+    grid-area: victors;
+    padding: 15px 9px 0;
+    align-items: stretch;
+  }
+  .winners-column :deep(.victor-line) {
+    gap: 5px;
+  }
   .row-chevron {
     display: none;
   }
-  .level-row .rank,
-  .thumbnail,
-  .level-numbers {
-    grid-row: 1/3;
-  }
-  .level-numbers {
-    grid-column: 4;
-  }
-  .winners-column {
-    grid-column: 3;
-    grid-row: 2;
-  }
-  .winners-column:empty {
-    display: none;
-  }
-  .level-info strong {
-    font-size: 18px;
-  }
-  .with-victors .level-info {
-    align-self: end;
-  }
-  .winners-column :deep(.victor-line) {
-    font-size: 13px;
+  .row-actions {
+    position: absolute;
+    top: calc(7px + var(--card-pad));
+    right: calc(7px + var(--card-pad));
   }
 }
-@media (max-width: 600px) {
-  .level-list .list-heading {
-    display: none;
+.list {
+  --gap: clamp(12px, 1.8vw, 28px);
+  --cover: clamp(148px, 14vw, 200px);
+  --side: clamp(16px, 1.9vw, 28px);
+  --rank: clamp(46px, 4.2vw, 72px);
+  .list-heading {
+    display: grid;
+    grid-template-columns: var(--rank) 1fr 125px;
+    margin: 0 var(--side);
+    padding: 0 0 10px;
+    gap: var(--gap);
+    font-size: 13px;
+    font-weight: 515;
+    color: var(--muted);
+    span:last-child {
+      text-align: right;
+    }
+    .winners-column {
+      display: none;
+    }
   }
-  .level-list .level-row {
-    padding: 14px 4px;
-    grid-template-columns: 38px minmax(74px, 26%) minmax(0, 1fr);
-    gap: 7px 10px;
+  .level-entry {
+    display: flex;
     align-items: center;
+    & + .level-entry {
+      margin-top: 11px;
+    }
   }
-  .level-row .rank {
-    font-size: 16px;
-    grid-row: 1;
-    align-self: center;
+  .level-row {
+    flex: 1;
+    display: grid;
+    align-items: center;
+    gap: var(--gap);
+    grid-template-columns: var(--rank) var(--cover) minmax(0, 1fr) minmax(
+        80px,
+        auto
+      );
+    grid-template-areas: "rank cover title number";
+    border-radius: var(--radius);
+    padding: 13px var(--side);
+    box-shadow:
+      var(--glint),
+      0 1px 2px rgb(var(--umber) / 0.038),
+      inset 0 0 0 1px color-mix(in srgb, var(--state) 27%, transparent);
+    transition:
+      transform 0.34s var(--ease),
+      box-shadow 0.3s;
+    &:hover {
+      box-shadow:
+        var(--shadow),
+        inset 0 0 0 1px color-mix(in srgb, var(--state) 27%, transparent);
+      transform: translateY(-2px);
+    }
+  }
+  .rank {
+    grid-area: rank;
+    font-size: clamp(18px, 1.6vw, 25px);
+    font-weight: 650;
+  }
+  .rank.archive {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .top-rank .rank {
+    color: var(--accent);
   }
   .thumbnail {
-    grid-column: 2;
-    grid-row: 1;
+    grid-area: cover;
+    width: 100%;
   }
-  .level-row .level-info {
-    grid-row: 1;
-    grid-column: 3;
-    align-self: center;
+  .level-info {
+    grid-area: title;
   }
-  .level-info strong {
-    font-size: 16px;
+  .level-numbers {
+    grid-area: number;
   }
-  .level-info > span,
-  .level-row .global-rank {
-    font-size: 12px;
+  .winners-column {
+    grid-area: victors;
   }
-  .level-row .level-numbers {
-    grid-column: 2;
-    grid-row: 2;
-    justify-content: start;
-    flex-wrap: wrap;
-    gap: 4px;
+  .list-heading .winners-column {
+    grid-area: auto;
   }
-  .winners-column :deep(.victor-line) {
-    font-size: 12px;
-    display: block;
+  .row-chevron {
+    display: none;
   }
-  .winners-column :deep(b) {
-    margin-left: 4px;
+  .row-actions {
+    padding-left: 12px;
   }
-  .winners-column :deep(svg) {
-    height: 13px;
-    vertical-align: middle;
+  &.with-victors {
+    .level-row {
+      grid-template-columns: var(--rank) var(--cover) minmax(0, 1fr) minmax(
+          160px,
+          24%
+        ) max-content;
+      grid-template-areas: "rank cover title victors number";
+    }
+    .list-heading {
+      grid-template-columns: var(--rank) 1fr minmax(160px, 24%) 98px;
+      .winners-column {
+        display: flex;
+      }
+    }
   }
-  .level-row .result-percent {
-    font-size: 13px;
+}
+:root[data-design="sails"] {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 34px 26px;
+  }
+  .tiles .level-entry:nth-child(odd) {
+    rotate: -0.7deg;
+  }
+  .tiles .level-entry:nth-child(even) {
+    rotate: 1deg;
+    translate: 0 12px;
+  }
+  .tiles .level-entry {
+    transition:
+      rotate 0.45s var(--spring),
+      transform 0.42s var(--spring);
+  }
+  .tiles .level-entry:hover {
+    rotate: 0deg;
+    z-index: 2;
+    transform: translateY(-6px);
+  }
+  .tiles .rank {
+    top: calc(var(--card-pad) + 10px);
+    left: calc(var(--card-pad) + 9px);
+    transform: rotate(-7deg);
+    font-family: var(--heading);
+    padding: 8px 13px;
+    border-radius: 20px 22px 18px 24px;
+    background: var(--surface);
+    box-shadow: var(--lift);
+    font-size: 21px;
+    font-weight: 765;
+    &::before,
+    &::after {
+      display: none;
+    }
+    &.archive {
+      font-size: 14px;
+    }
+  }
+  .tiles .top-rank .rank {
+    background: #ffdf80;
+    color: #6b2619;
+  }
+  .tiles .level-info > strong {
+    font-size: clamp(21px, 1.8vw, 29px);
+  }
+  .list {
+    --cover: clamp(115px, 11vw, 168px);
+    --gap: 14px;
+    --side: 18px;
+    --rank: 54px;
+  }
+}
+@media (min-width: 1051px) and (max-width: 1260px) {
+  :root[data-design="sails"] .list.with-victors {
+    .list-heading {
+      display: none;
+    }
+    .level-row {
+      grid-template-columns: 52px 25% 1fr max-content;
+      grid-template-areas: "rank cover title number" "rank cover victors number";
+      row-gap: 0;
+    }
+    .winners-column {
+      padding-top: 7px;
+    }
+  }
+}
+@media (max-width: 1080px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .list {
+    --cover: 128px;
+    --side: 16px;
+    --gap: 14px;
+  }
+  .list .level-info strong {
+    font-size: 20px;
+  }
+  .list .row-actions {
+    flex-direction: column;
+  }
+}
+@media (max-width: 880px) {
+  .list,
+  .list.with-victors,
+  :root[data-design="sails"] .list {
+    .list-heading {
+      display: none;
+    }
+    .level-row {
+      grid-template-columns: 48px 27% minmax(0, 1fr) max-content;
+      grid-template-areas: "rank cover title number" "rank cover victors number";
+      row-gap: 0;
+      padding: 14px;
+      column-gap: 13px;
+    }
+    .winners-column {
+      padding-top: 7px;
+    }
+  }
+  .tiles,
+  .list {
+    --card-pad: 9px;
+  }
+}
+@media (max-width: 680px) {
+  .tiles,
+  :root[data-design="sails"] .tiles {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  :root[data-design="sails"] .tiles .level-entry:nth-child(even) {
+    rotate: 0.7deg;
+    translate: none;
+  }
+  .tiles {
+    .rank {
+      font-size: 21px;
+    }
+    .level-row {
+      padding-bottom: 17px;
+    }
+    .level-info {
+      padding-top: 14px;
+    }
+    .level-info > strong {
+      font-size: 22px;
+    }
+    .level-numbers {
+      padding-top: 17px;
+    }
+    .winners-column {
+      padding-top: 11px;
+    }
+  }
+  .list,
+  .list.with-victors,
+  :root[data-design="sails"] .list {
+    .level-entry {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .level-row {
+      position: relative;
+      grid-template-columns: 36% minmax(0, 1fr);
+      grid-template-rows: max-content max-content 1fr;
+      grid-template-areas: "cover title" "cover number" "cover victors";
+      align-items: start;
+      gap: 0 13px;
+      padding: 10px;
+    }
+    .level-info {
+      gap: 3px;
+      padding-top: 3px;
+    }
+    .level-info > strong {
+      font-size: 18px;
+    }
+    .level-info > span,
+    time {
+      font-size: 13px;
+    }
+    .level-numbers {
+      flex-direction: row;
+      align-items: center;
+      gap: 9px;
+      justify-content: start;
+      padding-top: 5px;
+      flex-wrap: wrap;
+    }
+    .global-rank {
+      font-size: 12px;
+    }
+    .result-percent {
+      font-size: 14px;
+    }
+    .thumbnail {
+      align-self: stretch;
+      height: 100%;
+      min-height: 84px;
+      aspect-ratio: auto;
+      border-radius: 13px;
+    }
+    .rank {
+      position: absolute;
+      left: 15px;
+      top: 15px;
+      z-index: 1;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+      border-radius: 10px;
+      line-height: 1;
+      padding: 6px 7px;
+      &.archive {
+        font-size: 12px;
+      }
+    }
+    .winners-column {
+      gap: 2px;
+      padding: 4px 0 2px;
+    }
+    .winners-column :deep(.victor-line) {
+      font-size: 12px;
+      gap: 2px 4px;
+    }
+    .row-actions {
+      flex-direction: row;
+      justify-content: end;
+      align-self: end;
+      margin-top: 5px;
+      padding: 0 9px;
+    }
+    .row-actions:has(.record-video):not(:has(button)) {
+      position: absolute;
+      bottom: 15px;
+      left: 15px;
+      padding: 0;
+      margin: 0;
+      .record-video {
+        background: var(--glass);
+        backdrop-filter: blur(15px);
+        border-radius: 50%;
+        box-shadow: var(--glint), var(--lift);
+      }
+      svg {
+        fill: currentColor;
+      }
+    }
   }
 }
 </style>

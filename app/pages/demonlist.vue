@@ -4,8 +4,28 @@ import { regionalFirstVictors } from "#shared/utils/victors";
 const { data, error, refresh } = await useCatalog();
 const { data: session } = await useAccount();
 const route = useRoute();
-const search = ref("");
-const completion = ref("all");
+const { playful } = useDesign();
+const search = useState("level-filter", () => "");
+const completion = useState("level-progress", () => "all");
+const view = useLevelView("catalog");
+const lastVisit = useState<number | null>("visited-level", () => null);
+onMounted(async () => {
+  if (!lastVisit.value) return;
+  await nextTick();
+  document
+    .querySelector<HTMLElement>(
+      '[data-level="' + lastVisit.value + '"] a.level-row',
+    )
+    ?.focus({ preventScroll: true });
+  lastVisit.value = null;
+});
+onBeforeRouteLeave((to) => {
+  if (!to.path.startsWith("/levels/")) {
+    lastVisit.value = null;
+    return;
+  }
+  lastVisit.value = Number(to.params.id);
+});
 const tier = computed(() =>
   ["extended", "legacy"].includes(String(route.query.list))
     ? String(route.query.list)
@@ -97,13 +117,18 @@ const first = computed(
         .map(([id]) => Number(id)),
     ),
 );
+const term = computed(() => search.value.trim().toLowerCase());
 const levels = computed(() =>
   (data.value?.levels ?? [])
     .filter(
       (l) =>
         l.status === tier.value &&
-        l.name.toLowerCase().includes(search.value.toLowerCase().trim()) &&
-        (completion.value === "all" ||
+        (!term.value ||
+          (/^#\d+$/.test(term.value)
+            ? l.localRank === Number(term.value.slice(1))
+            : l.name.toLowerCase().includes(term.value))) &&
+        (!player.value ||
+          completion.value === "all" ||
           (completion.value === "first"
             ? first.value.has(l.id)
             : completion.value === "progress"
@@ -128,219 +153,454 @@ const levels = computed(() =>
 useHead({ title: "Демонлист · СПб Demonlist" });
 </script>
 <template>
-  <section class="list-page">
-    <header class="page-heading">
-      <div>
-        <h1>Демонлист</h1>
-        <p class="page-intro">
-          150 сложнейших уровней, пройденных в Санкт-Петербурге и Ленинградской
-          области.
-        </p>
+  <section class="list-page" :class="{ directory: playful }">
+    <div class="index-tools">
+      <header class="catalog-title">
+        <div>
+          <h1>Демонлист</h1>
+          <p class="page-intro">
+            150 сложнейших уровней, пройденных в Петербурге и Ленобласти
+          </p>
+        </div>
+      </header>
+      <div class="toolbelt">
+        <nav class="list-tabs" aria-label="Разделы демонлиста">
+          <NuxtLink
+            v-for="tab in tabs"
+            :key="tab.key"
+            :to="{
+              path: '/demonlist',
+              query: tab.key === 'main' ? {} : { list: tab.key },
+            }"
+            :class="{ selected: tier === tab.key }"
+            :aria-current="tier === tab.key ? 'page' : undefined"
+          >
+            <strong>{{ tab.label }}</strong>
+            <span v-if="tab.range">{{ tab.range }}</span>
+            <span v-else class="archive-icon"
+              ><AppIcon name="archive" :size="16"
+            /></span>
+          </NuxtLink>
+        </nav>
+        <div class="utilities">
+          <label class="search-field">
+            <AppIcon name="search" :size="19" />
+            <input
+              v-model="search"
+              type="search"
+              aria-label="Поиск уровня"
+              placeholder="Название или #место"
+            />
+          </label>
+          <LevelViewSwitch v-model="view" />
+        </div>
       </div>
-      <EntityEditButton resource="levels" label="Добавить уровень" />
-    </header>
-    <div class="list-controls">
-      <nav class="list-tabs" aria-label="Разделы демонлиста">
-        <NuxtLink
-          v-for="tab in tabs"
-          :key="tab.key"
-          :to="{
-            path: '/demonlist',
-            query: tab.key === 'main' ? {} : { list: tab.key },
-          }"
-          :class="{ selected: tier === tab.key }"
-          :aria-current="tier === tab.key ? 'page' : undefined"
-          ><strong>{{ tab.label }}</strong
-          ><span v-if="tab.range">{{ tab.range }}</span></NuxtLink
-        >
-      </nav>
-      <div class="filters">
-        <label class="search">
-          <AppIcon name="search" :size="18" /><input
-            aria-label="Поиск уровня"
-            v-model="search"
-            type="search"
-            placeholder="Найти уровень" /></label
-        ><label v-if="player"
-          >Мои прохождения<select v-model="completion">
-            <option value="all">Все уровни</option>
-            <option value="completed">Пройденные</option>
-            <option value="remaining">Непройденные</option>
-            <option v-if="hasProgressLevels" value="progress">Прогрессы</option>
-            <option v-if="hasProgressLevels" value="achievements">
-              Пройденные и прогрессы
-            </option>
-            <option v-if="playerRegion" value="first">{{ firstLabel }}</option>
-          </select></label
-        ><span class="muted" aria-live="polite"
+      <div v-if="player || search" class="personal">
+        <label v-if="player"
+          >Мои прохождения
+          <ChoiceMenu
+            v-model="completion"
+            label="Мои прохождения"
+            :options="[
+              { value: 'all', label: 'Все уровни' },
+              { value: 'completed', label: 'Пройденные', icon: 'check' },
+              { value: 'remaining', label: 'Непройденные' },
+              ...(hasProgressLevels
+                ? [
+                    { value: 'progress', label: 'Прогрессы', icon: 'forecast' },
+                    { value: 'achievements', label: 'Пройденные и прогрессы' },
+                  ]
+                : []),
+              ...(playerRegion
+                ? [{ value: 'first', label: firstLabel, icon: 'trophy' }]
+                : []),
+            ]"
+          />
+        </label>
+        <div v-if="player" class="legend">
+          <span>Пройден</span><span>{{ firstLabel }}</span>
+          <span v-if="hasProgressLevels">Прогресс</span>
+        </div>
+        <span class="muted" aria-live="polite"
           >Найдено {{ levels.length }}</span
         >
+        <button
+          v-if="search || completion !== 'all'"
+          class="bare text-link"
+          @click="
+            search = '';
+            completion = 'all';
+          "
+        >
+          Сбросить
+        </button>
       </div>
+      <p v-if="tier === 'legacy'" class="note">
+        Уровни, которые выбыли из топ-150 после запуска листа. Новые рекорды
+        здесь больше не принимаются.
+      </p>
+      <EntityEditButton
+        class="add-level"
+        resource="levels"
+        label="Добавить уровень"
+      />
     </div>
-    <p v-if="tier === 'legacy'" class="page-intro">
-      Уровни, вылетевшие из местного топа-150 после запуска листа. Новые рекорды
-      здесь больше не принимаются.
-    </p>
-    <p v-if="player" class="legend">
-      <span class="legend-completed">Зелёная рамка — пройден</span
-      ><span class="legend-first">Жёлтая — {{ firstLabel }}</span
-      ><span v-if="hasProgressLevels" class="legend-progress"
-        >Синяя — прогресс</span
+    <div class="results">
+      <div v-if="error" class="error" role="alert">
+        Не удалось загрузить лист. <button @click="refresh()">Повторить</button>
+      </div>
+      <LevelTable
+        v-else
+        :key="tier"
+        :levels="levels"
+        :view="view"
+        :legacy="tier === 'legacy'"
+        :victors="victors"
+        :completed="completed"
+        :first="first"
+        :results="personalResults"
+      />
+      <NuxtLink
+        v-if="tier !== 'legacy'"
+        class="next-list ts-button"
+        :to="`/demonlist?list=${tier === 'main' ? 'extended' : 'legacy'}`"
       >
-    </p>
-    <div v-if="error" class="error" role="alert">
-      Не удалось загрузить лист. <button @click="refresh()">Повторить</button>
+        Перейти в {{ tier === "main" ? "Extended list" : "Legacy list" }}
+        <AppIcon name="arrow" />
+      </NuxtLink>
     </div>
-    <LevelTable
-      v-else
-      :levels="levels"
-      :legacy="tier === 'legacy'"
-      :victors="victors"
-      :completed="completed"
-      :first="first"
-      :results="personalResults"
-    />
-    <NuxtLink
-      v-if="tier !== 'legacy'"
-      class="next-list button"
-      :to="`/demonlist?list=${tier === 'main' ? 'extended' : 'legacy'}`"
-      >Перейти в {{ tier === "main" ? "Extended list" : "Legacy list"
-      }}<AppIcon name="arrow"
-    /></NuxtLink>
   </section>
 </template>
 <style scoped lang="scss">
-.next-list {
-  margin-top: 28px;
+.list-page {
+  position: relative;
 }
-.list-tabs {
-  display: flex;
-  gap: 32px;
-  border-bottom: 1px solid var(--line);
-  a {
-    display: grid;
-    gap: 3px;
-    padding: 12px 0 16px;
-    border-bottom: 3px solid transparent;
-    span {
-      font-size: 12px;
-      color: var(--muted);
-    }
-    &.selected {
-      border-color: var(--accent);
-      color: var(--accent);
-    }
-  }
-}
-.search {
-  flex: 1;
-  max-width: 540px;
-  min-width: 180px;
-}
-.legend {
-  display: flex;
-  gap: 20px;
-  flex-wrap: wrap;
-  font-size: 12px;
-  color: var(--muted);
-  span::before {
-    content: "";
-    display: inline-block;
-    width: 9px;
-    height: 9px;
-    border: 2px solid var(--success);
-    border-radius: 3px;
-    margin-right: 7px;
-  }
-  .legend-first::before {
-    border-color: var(--warm);
-  }
-  .legend-progress::before {
-    border-color: var(--accent);
-  }
-}
-@media (max-width: 540px) {
-  .list-tabs {
-    gap: 18px;
-    a strong {
-      font-size: 14px;
-    }
-    a span {
-      font-size: 10px;
-    }
-  }
-}
-</style>
-<style scoped lang="scss">
-.list-controls {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-bottom: 20px;
-}
-.list-tabs {
-  flex: auto;
-  min-width: 0;
-}
-.list-tabs a {
-  gap: 2px;
-  color: var(--muted);
-  padding: 10px 0;
-}
-.list-tabs a strong {
-  font-weight: 600;
-}
-.list-tabs a.selected {
-  border-color: var(--warm);
-  color: var(--text);
-}
-.list-page .filters {
-  margin: 0;
-  gap: 12px;
-  flex: 1 1 370px;
-  align-items: center;
-  font-size: 14px;
-}
-.filters .search {
+.catalog-title {
   position: relative;
   display: flex;
   align-items: center;
-  max-width: none;
-  flex: 1 1 170px;
-  min-width: 120px;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 126px;
+  margin-bottom: clamp(28px, 3vw, 43px);
 }
-.search svg {
-  position: absolute;
-  left: 14px;
-  pointer-events: none;
+h1 {
+  font-size: clamp(52px, 5.75vw, 86px);
 }
-.search input {
-  padding: 11px 12px 11px 42px;
-  font-size: 16px;
+.page-intro {
+  max-width: 37ch;
+  margin-top: 12px;
+  line-height: 1.42;
 }
-@media (max-width: 780px) {
+.toolbelt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  position: relative;
+}
+.list-tabs,
+.utilities,
+.list-tabs a,
+.personal,
+.personal label,
+.legend,
+.legend span {
+  display: flex;
+  align-items: center;
+}
+.list-tabs {
+  gap: 4px;
+}
+.list-tabs a {
+  gap: 9px;
+  justify-content: center;
+  min-height: 46px;
+  padding: 10px 16px;
+  border-radius: var(--control);
+  font-size: 15px;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition:
+    background 0.25s,
+    box-shadow 0.3s;
+  strong {
+    font-weight: 585;
+  }
+  span {
+    font: 495 13px var(--numeric);
+    color: var(--muted);
+  }
+  &.selected {
+    background: var(--ink);
+    box-shadow: var(--lift);
+    color: var(--on-ink);
+    span {
+      color: inherit;
+      opacity: 0.76;
+    }
+  }
+  &:hover:not(.selected) {
+    background: var(--surface-raised);
+  }
+}
+.utilities {
+  gap: 14px;
+  min-width: 0;
+}
+.search-field {
+  width: clamp(220px, 19.5vw, 350px);
+}
+.personal {
+  flex-wrap: wrap;
+  gap: 15px 25px;
+  margin-top: 19px;
+  label {
+    gap: 14px;
+    white-space: nowrap;
+  }
+  .choice {
+    width: 218px;
+    max-width: 100%;
+  }
+  .muted {
+    margin-left: auto;
+    font-size: 14px;
+  }
+}
+.legend {
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.legend span {
+  gap: 7px;
+  &::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    border-radius: 4px;
+    background: var(--success);
+  }
+  &:nth-child(2)::before {
+    background: #e5a528;
+  }
+  &:nth-child(3)::before {
+    background: var(--water);
+  }
+}
+.note {
+  color: var(--muted);
+  max-width: 70ch;
+  margin: 16px 0 0;
+  font-size: 15px;
+}
+.add-level {
+  margin-top: 16px;
+}
+.index-tools {
+  margin-bottom: 26px;
+  min-width: 0;
+}
+.results {
+  min-width: 0;
+}
+.next-list {
+  display: flex;
+  width: fit-content;
+  margin: 36px auto 0;
+  min-height: 50px;
+  padding-inline: 24px;
+}
+.directory {
+  h1 {
+    font: var(--display-weight) clamp(36px, 4.35vw, 70px)/1.14 var(--display);
+    letter-spacing: var(--display-tracking);
+    transform: rotate(-2.2deg);
+  }
+}
+@media (min-width: 1051px) {
+  .directory {
+    display: grid;
+    grid-template-columns: clamp(270px, 23vw, 320px) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(30px, 4vw, 70px);
+  }
+  .directory .index-tools {
+    position: sticky;
+    top: 24px;
+    margin: 0;
+  }
+  .directory {
+    .catalog-title {
+      margin: 0 0 20px;
+      align-items: start;
+      min-height: auto;
+      flex-direction: column;
+      gap: 5px;
+    }
+    h1 {
+      font-size: clamp(32px, 2.77vw, 42px);
+    }
+    .page-intro {
+      font-size: 15px;
+      margin-top: 14px;
+    }
+    .toolbelt,
+    .list-tabs,
+    .utilities {
+      flex-direction: column;
+      width: 100%;
+      align-items: stretch;
+    }
+    .toolbelt {
+      gap: 22px;
+    }
+    .list-tabs {
+      isolation: isolate;
+      position: relative;
+      gap: 5px;
+      a {
+        justify-content: space-between;
+        padding-inline: 18px;
+        font-size: 16px;
+      }
+      a:not(.selected):hover {
+        background: var(--surface);
+        box-shadow: var(--lift);
+      }
+    }
+    .search-field {
+      width: 100%;
+    }
+    .format {
+      align-self: start;
+    }
+    .personal {
+      gap: 12px;
+      label {
+        display: grid;
+        gap: 4px;
+      }
+      .choice {
+        max-width: 100%;
+        width: 100%;
+      }
+      .muted {
+        margin-left: 0;
+      }
+    }
+  }
+}
+@media (max-width: 970px) {
+  .toolbelt {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .utilities {
+    justify-content: space-between;
+  }
+  .search-field {
+    width: min(68%, 420px);
+  }
   .list-tabs {
-    flex-basis: 100%;
+    gap: 3px;
   }
   .list-tabs a {
-    flex: auto;
-  }
-  .list-page .filters {
-    flex: 1 1 100%;
+    padding-inline: 13px;
   }
 }
-@media (max-width: 480px) {
+@media (max-width: 740px) {
+  .index-tools {
+    margin-bottom: 18px;
+  }
+  .catalog-title {
+    margin-bottom: 22px;
+    min-height: auto;
+  }
+  h1 {
+    font-size: clamp(36px, 9vw, 54px);
+  }
+  .page-intro {
+    font-size: 15px;
+    margin-top: 13px;
+    max-width: 84%;
+  }
+  .directory h1 {
+    font-size: clamp(27px, 6.6vw, 42px);
+  }
   .list-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1.21fr 1fr;
+  }
+  .list-tabs a {
+    flex-direction: column;
+    gap: 3px;
+    padding: 8px 4px;
+    line-height: 1.26;
+    font-size: 14px;
+    span {
+      font-size: 12px;
+    }
+    .archive-icon {
+      line-height: 1;
+    }
+  }
+  .utilities {
+    gap: 10px;
+  }
+  .search-field {
+    width: auto;
+    flex: 1;
+    padding-inline: 11px;
+    gap: 7px;
+  }
+  .personal {
     gap: 12px;
+  }
+  .personal label {
+    flex-direction: column;
+    align-items: start;
+    gap: 6px;
+    max-width: 100%;
+  }
+  .personal .choice {
+    width: 100%;
+    max-width: 100%;
+  }
+  .personal .muted {
+    margin-left: 0;
+  }
+  .legend {
+    gap: 8px 15px;
+  }
+  .note {
     font-size: 14px;
   }
-  .list-page .filters {
+}
+@media (max-width: 470px) {
+  .page-intro {
+    font-size: 14px;
+    max-width: 97%;
+  }
+  .list-tabs a {
     font-size: 13px;
   }
-  .list-page .page-intro {
-    font-size: 14px;
+  .search-field input {
+    font-size: 15px;
+  }
+}
+@media (max-width: 355px) {
+  .directory h1 {
+    font-size: 24px;
+  }
+  .search-field svg {
+    display: none;
+  }
+  .list-tabs a {
+    font-size: 12px;
   }
 }
 </style>

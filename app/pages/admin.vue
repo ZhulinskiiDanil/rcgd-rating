@@ -64,7 +64,49 @@ const tabs = computed(() => [
     : []),
   ...(can("sync:run") ? [{ key: "sync", label: "Синхронизация" }] : []),
 ]);
-const tab = ref(tabs.value[0]?.key || "");
+const { playful } = useDesign();
+const route = useRoute();
+const adminIcons: Record<string, string> = {
+  players: "users",
+  levels: "list",
+  records: "trophy",
+  districts: "map",
+  coreboard: "globe",
+  extras: "plus",
+  accounts: "shield",
+  news: "news",
+  recovery: "user",
+  audit: "history",
+  sync: "replay",
+};
+const sections = computed(() =>
+  tabs.value.map((t) => ({ ...t, value: t.key, icon: adminIcons[t.key] })),
+);
+const tab = ref(
+  tabs.value.find((t) => t.key === route.query.tab)?.key ||
+    tabs.value[0]?.key ||
+    "",
+);
+const focusSection = ref<HTMLElement>();
+function switchPanel(key: string) {
+  if (tab.value === key) return;
+  tab.value = key;
+  void navigateTo(
+    { path: route.path, query: { ...route.query, tab: key } },
+    { replace: true },
+  );
+  const content = focusSection.value;
+  if (content && content.getBoundingClientRect().top < 0)
+    content.scrollIntoView({ block: "start" });
+}
+watch(
+  () => route.query.tab,
+  (key) => {
+    const next = tabs.value.find((t) => t.key === key);
+    if (next) tab.value = next.key;
+  },
+);
+
 const busy = ref(false),
   notice = ref(""),
   syncError = ref("");
@@ -159,431 +201,500 @@ async function syncDates() {
 }
 </script>
 <template>
-  <section class="admin-page">
-    <div class="page-heading">
-      <div>
-        <h1>Управление листом</h1>
-        <p class="page-intro">Данные сообщества и инструменты администрации.</p>
-      </div>
-      <NuxtLink to="/account" class="admin-identity"
-        ><AppIcon name="shield" :size="18" /><span
+  <section class="admin-page" :class="{ playful }">
+    <header class="page-heading">
+      <h1>Управление листом</h1>
+      <NuxtLink to="/account/settings" class="admin-identity">
+        <AppIcon name="shield" :size="23" />
+        <span
           >{{ user?.login
           }}<small>{{
             user?.headAdmin
               ? "Главный администратор"
               : user?.seniorAdmin
                 ? "Старший администратор"
-                : "Администрация"
+                : "Администратор"
           }}</small></span
-        ></NuxtLink
-      >
-    </div>
-    <label class="user-view"
-      ><input v-model="viewAsUser" type="checkbox" /> Показывать сайт от лица
-      пользователя</label
-    >
-    <div v-if="loadError" class="load-error" role="alert">
+        >
+      </NuxtLink>
+    </header>
+    <div v-if="loadError" class="load-error error" role="alert">
       <p>Не удалось загрузить админку.</p>
       <button @click="refresh()">Попробовать снова</button>
     </div>
-    <nav class="admin-nav" aria-label="Разделы админки">
-      <button
-        v-for="t in tabs"
-        :key="t.key"
-        :class="{ active: tab === t.key }"
-        :aria-pressed="tab === t.key"
-        @click="tab = t.key"
-      >
-        {{ t.label }}
-      </button>
-    </nav>
-    <div class="section-intro">
-      <h2>{{ tabs.find((t) => t.key === tab)?.label }}</h2>
-      <p>{{ sectionInfo[tab] }}</p>
-    </div>
-    <section
-      v-if="tab === 'news' && user?.headAdmin"
-      class="visibility-control"
-    >
-      <p>
-        {{
-          data?.newsHidden
-            ? "Вкладка и лента закрыты для всех. Записи сохранены."
-            : "Новости видны всем посетителям."
-        }}
-      </p>
-      <button :disabled="visibilityBusy" @click="toggleNews">
-        {{ data?.newsHidden ? "Показать новости" : "Скрыть новости от всех" }}
-      </button>
-      <p v-if="visibilityError" role="alert" class="error">
-        {{ visibilityError }}
-      </p>
-    </section>
-    <AdminEditor
-      v-if="editor"
-      :resource="tab as EntityResource"
-      :fields="editor.fields"
-      :rows="editor.rows"
-      :columns="editor.columns"
-      :allow-create="editor.create"
-      @saved="saved"
-    />
-    <AdminAuditLog
-      v-if="tab === 'audit'"
-      :head="!!user?.headAdmin"
-      @undone="refresh()"
-    />
-    <AdminAccountRecovery
-      v-if="tab === 'recovery'"
-      :accounts="data?.accounts ?? []"
-    />
-    <CoreboardPanel
-      v-if="tab === 'coreboard'"
-      :levels="data?.levels ?? []"
-      :can-edit="can('levels:write')"
-      :can-sync="can('sync:run')"
-      :busy="busy || dateBusy || !!data?.pendingSync"
-      :notice="notice"
-      :error="syncError"
-      @sync="sync"
-    />
-    <div v-if="tab === 'sync'" class="sync-layout">
-      <section class="sync-settings panel">
-        <div class="sync-heading">
-          <AppIcon name="globe" :size="23" />
-          <h3>Обновление источников</h3>
-        </div>
-        <span class="schedule"
-          ><AppIcon name="clock" :size="15" /> Автоматически каждый час</span
+    <div class="workspace">
+      <aside class="tools">
+        <nav class="admin-nav" aria-label="Разделы админки">
+          <button
+            v-for="t in sections"
+            :key="t.key"
+            :class="{ active: tab === t.key }"
+            :aria-pressed="tab === t.key"
+            @click="switchPanel(t.key)"
+          >
+            <AppIcon :name="t.icon || 'list'" :size="18" />{{ t.label }}
+          </button>
+        </nav>
+        <ChoiceMenu
+          class="nav-choice"
+          :model-value="tab"
+          label="Раздел админки"
+          :options="sections"
+          @update:model-value="switchPanel"
+        />
+        <label class="user-view"
+          ><input v-model="viewAsUser" type="checkbox" /> Показывать сайт от
+          лица пользователя</label
         >
-        <p>
-          Позиции уровней и принятые рекорды приходят из Demonlist. Листовые и
-          эндинг-проценты — из Coreboard.
-        </p>
-        <p>
-          Импортируются рекорды привязанных игроков. Ручные решения сохраняются,
-          а исчезнувшие из источника рекорды остаются активными.
-        </p>
-        <div class="sync-actions">
-          <button
-            class="primary"
-            :disabled="busy || dateBusy || data?.pendingSync"
-            @click="sync"
-          >
-            <AppIcon name="history" :size="16" />{{
-              busy || data?.pendingSync
-                ? "Синхронизация выполняется…"
-                : "Обновить сейчас"
-            }}</button
-          ><button @click="refresh()">Обновить статус</button>
+      </aside>
+      <div class="active-section" ref="focusSection">
+        <div class="section-intro" :key="tab">
+          <h2>{{ tabs.find((t) => t.key === tab)?.label }}</h2>
+          <p>{{ sectionInfo[tab] }}</p>
         </div>
-        <p class="sync-note">
-          Публичный API Demonlist обновляет кеш примерно раз в час.
-        </p>
-        <p v-if="notice" class="sync-result" role="status">{{ notice }}</p>
-        <p v-if="syncError" class="error" role="alert">{{ syncError }}</p>
-        <div class="date-sync">
-          <h3>Даты видео</h3>
+        <section
+          v-if="tab === 'news' && user?.headAdmin"
+          class="visibility-control"
+        >
           <p>
-            Обновляет даты прохождений по видео YouTube. Даты, указанные
-            вручную, сохраняются. Один запуск проверяет до 60 видео.
-          </p>
-          <button
-            type="button"
-            :disabled="dateBusy || busy || data?.pendingSync"
-            @click="syncDates"
-          >
             {{
-              dateBusy ? "Проверяем даты видео…" : "Синхронизировать даты видео"
+              data?.newsHidden
+                ? "Вкладка и лента закрыты для всех. Записи сохранены."
+                : "Новости видны всем посетителям."
+            }}
+          </p>
+          <button :disabled="visibilityBusy" @click="toggleNews">
+            {{
+              data?.newsHidden ? "Показать новости" : "Скрыть новости от всех"
             }}
           </button>
-          <p v-if="dateNotice" class="sync-result" role="status">
-            {{ dateNotice }}
+          <p v-if="visibilityError" role="alert" class="error">
+            {{ visibilityError }}
           </p>
-          <p v-if="dateError" class="error" role="alert">{{ dateError }}</p>
-        </div>
-      </section>
-      <section class="sync-history panel">
-        <div class="history-heading">
-          <h3>Последние запуски</h3>
-          <span>Время по Москве</span>
-        </div>
-        <div class="runs">
-          <article v-for="run in data?.syncRuns" :key="run.id">
-            <div class="run-heading">
-              <strong :class="['run-status', run.status]"
-                ><span></span>{{ runLabels[run.status] || run.status }}</strong
-              ><time :datetime="run.startedAt">{{
-                formatRunDate(run.startedAt)
-              }}</time>
+        </section>
+        <AdminEditor
+          v-if="editor"
+          :resource="tab as EntityResource"
+          :fields="editor.fields"
+          :rows="editor.rows"
+          :columns="editor.columns"
+          :allow-create="editor.create"
+          @saved="saved"
+        />
+        <AdminAuditLog
+          v-if="tab === 'audit'"
+          :head="!!user?.headAdmin"
+          @undone="refresh()"
+        />
+        <AdminAccountRecovery
+          v-if="tab === 'recovery'"
+          :accounts="data?.accounts ?? []"
+        />
+        <CoreboardPanel
+          v-if="tab === 'coreboard'"
+          :levels="data?.levels ?? []"
+          :can-edit="can('levels:write')"
+          :can-sync="can('sync:run')"
+          :busy="busy || dateBusy || !!data?.pendingSync"
+          :notice="notice"
+          :error="syncError"
+          @sync="sync"
+        />
+        <div v-if="tab === 'sync'" class="sync-layout">
+          <section class="sync-settings panel">
+            <div class="sync-heading">
+              <AppIcon name="globe" :size="23" />
+              <h3>Обновление источников</h3>
             </div>
-            <p :class="{ 'run-error': run.error }">
-              {{ run.error || summarizeRun(run.summary) }}
+            <span class="schedule"
+              ><AppIcon name="clock" :size="15" /> Автоматически каждый
+              час</span
+            >
+            <p>
+              Позиции уровней и принятые рекорды приходят из Demonlist. Листовые
+              и эндинг-проценты — из Coreboard.
             </p>
-          </article>
-          <p v-if="!data?.syncRuns.length" class="empty-runs">
-            Здесь появятся результаты первого обновления.
-          </p>
+            <p>
+              Импортируются рекорды привязанных игроков. Ручные решения
+              сохраняются, а исчезнувшие из источника рекорды остаются
+              активными.
+            </p>
+            <div class="sync-actions">
+              <button
+                class="primary"
+                :disabled="busy || dateBusy || data?.pendingSync"
+                @click="sync"
+              >
+                <AppIcon name="history" :size="16" />{{
+                  busy || data?.pendingSync
+                    ? "Синхронизация выполняется…"
+                    : "Обновить сейчас"
+                }}</button
+              ><button @click="refresh()">Обновить статус</button>
+            </div>
+            <p class="sync-note">
+              Публичный API Demonlist обновляет кеш примерно раз в час.
+            </p>
+            <p v-if="notice" class="sync-result" role="status">{{ notice }}</p>
+            <p v-if="syncError" class="error" role="alert">{{ syncError }}</p>
+            <div class="date-sync">
+              <h3>Даты видео</h3>
+              <p>
+                Обновляет даты прохождений по видео YouTube. Даты, указанные
+                вручную, сохраняются. Один запуск проверяет до 60 видео.
+              </p>
+              <button
+                type="button"
+                :disabled="dateBusy || busy || data?.pendingSync"
+                @click="syncDates"
+              >
+                {{
+                  dateBusy
+                    ? "Проверяем даты видео…"
+                    : "Синхронизировать даты видео"
+                }}
+              </button>
+              <p v-if="dateNotice" class="sync-result" role="status">
+                {{ dateNotice }}
+              </p>
+              <p v-if="dateError" class="error" role="alert">{{ dateError }}</p>
+            </div>
+          </section>
+          <section class="sync-history panel">
+            <div class="history-heading">
+              <h3>Последние запуски</h3>
+              <span>Время по Москве</span>
+            </div>
+            <div class="runs">
+              <article v-for="run in data?.syncRuns" :key="run.id">
+                <div class="run-heading">
+                  <strong :class="['run-status', run.status]"
+                    ><span></span
+                    >{{ runLabels[run.status] || run.status }}</strong
+                  ><time :datetime="run.startedAt">{{
+                    formatRunDate(run.startedAt)
+                  }}</time>
+                </div>
+                <p :class="{ 'run-error': run.error }">
+                  {{ run.error || summarizeRun(run.summary) }}
+                </p>
+              </article>
+              <p v-if="!data?.syncRuns.length" class="empty-runs">
+                Здесь появятся результаты первого обновления.
+              </p>
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
     </div>
   </section>
 </template>
 <style scoped lang="scss">
-.admin-page {
-  min-width: 0;
-}
-.user-view {
+.page-heading,
+.admin-identity,
+.user-view,
+.visibility-control,
+.sync-actions,
+.sync-heading,
+.run-heading,
+.history-heading,
+.run-status,
+.schedule {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 24px;
-  input {
-    width: auto;
-  }
+  gap: 12px;
 }
 .page-heading {
-  margin-bottom: 30px;
+  margin-bottom: 38px;
+}
+h1 {
+  font-size: clamp(35px, 4.1vw, 60px);
 }
 .admin-identity {
-  display: flex;
-  gap: 11px;
-  align-items: center;
-  text-decoration: none;
-  color: var(--text);
-  font-size: 14px;
-  svg {
-    color: var(--warm);
-  }
-  small {
-    display: block;
-    color: var(--muted);
-    font-size: 14px;
-    margin-top: 2px;
-  }
+  font-size: 16px;
+  line-height: 1.32;
+  font-weight: 625;
+  overflow-wrap: anywhere;
+}
+.admin-identity:hover,
+.admin-identity svg {
+  color: var(--accent);
+}
+.admin-identity small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 460;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: clamp(215px, 18vw, 256px) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(20px, 3vw, 48px);
+}
+.tools {
+  position: sticky;
+  top: 20px;
+  max-height: calc(100dvh - 40px);
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 5px 5px 14px;
+  margin: -5px;
 }
 .admin-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 13px;
-  margin-bottom: 28px;
-  button {
-    border-color: transparent;
-    background: transparent;
-    font-size: 14px;
-    padding: 10px 14px;
-    color: var(--muted);
-    &:hover {
-      color: var(--text);
-      background: var(--surface);
-    }
-    &.active {
-      color: var(--accent);
-      background: var(--surface-raised);
-      border-color: var(--line);
-    }
-  }
+  display: grid;
+  gap: 3px;
+}
+.admin-nav button {
+  background: none;
+  line-height: 1.3;
+  font-size: 15px;
+  justify-content: start;
+  padding: 11px 14px;
+  gap: 13px;
+  font-weight: 520;
+  text-align: left;
+}
+.admin-nav svg {
+  color: var(--muted);
+  flex: none;
+}
+.admin-nav button:hover {
+  background: var(--surface);
+}
+.admin-nav button.active {
+  background: var(--ink);
+  color: var(--on-ink);
+  box-shadow:
+    var(--lift),
+    inset 0 1px 2px #fff3;
+}
+.active svg {
+  color: inherit;
+}
+.user-view {
+  margin: 20px 10px 0;
+  border-top: 1px solid var(--line);
+  padding-top: 19px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.42;
+  cursor: pointer;
+  font-weight: 500;
+  align-items: flex-start;
+}
+.user-view input {
+  margin-top: 2px;
+}
+.nav-choice {
+  display: none;
+}
+.active-section {
+  scroll-margin-top: 24px;
+  min-width: 0;
 }
 .section-intro {
   margin-bottom: 24px;
-  h2 {
-    font-size: 19px;
-    margin: 0 0 10px;
-  }
-  p {
-    font-size: 14px;
-    color: var(--muted);
-    margin: 0;
-    max-width: 74ch;
-    line-height: 1.6;
-  }
+  animation: rise 0.37s var(--ease);
 }
-.load-error {
-  border: 1px solid var(--danger);
-  border-radius: 9px;
-  padding: 15px 20px;
-  display: flex;
-  gap: 18px;
-  align-items: center;
-  margin-bottom: 20px;
-  p {
-    margin: 0;
-    color: var(--danger);
-  }
+.section-intro p {
+  line-height: 1.42;
+  color: var(--muted);
+  max-width: 71ch;
+  margin-top: 8px;
+  font-size: 15px;
+}
+h2 {
+  font-size: clamp(25px, 2.4vw, 36px);
+}
+.visibility-control {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 18px 20px;
+  margin-bottom: 24px;
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--glint), var(--lift);
+}
+.visibility-control p {
+  font-size: 15px;
 }
 .sync-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
   gap: 24px;
-  align-items: start;
-}
-.sync-settings {
-  padding: 28px;
-  p {
-    color: var(--muted);
-    font-size: 14px;
-    line-height: 1.8;
-  }
+  font-size: 15px;
 }
 .sync-heading {
-  display: flex;
-  gap: 11px;
-  align-items: center;
-  color: var(--accent);
-  h3 {
-    font-size: 17px;
-    color: var(--text);
-    margin: 0;
-  }
-}
-.schedule {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin: 22px 0 7px;
-  font-size: 14px;
-  color: var(--warm);
-}
-.sync-actions {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 25px;
-  button {
-    display: inline-flex;
-    gap: 8px;
-    align-items: center;
-    font-size: 14px;
-  }
-}
-.sync-settings .sync-note {
-  font-size: 14px;
-  margin-top: 17px;
-}
-.sync-settings .sync-result {
-  border-left: 2px solid var(--accent);
-  padding-left: 12px;
   color: var(--text);
-  overflow-wrap: anywhere;
-}
-.sync-settings .error {
-  color: var(--danger);
-  overflow-wrap: anywhere;
-}
-.date-sync {
-  margin-top: 30px;
-  padding-top: 25px;
-  border-top: 1px solid var(--line);
-  h3 {
-    margin: 0;
-    font-size: 17px;
-  }
-  button {
-    font-size: 14px;
-  }
-}
-.history-heading {
-  padding: 22px 25px;
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  align-items: center;
-  border-bottom: 1px solid var(--line);
-  h3 {
-    font-size: 15px;
-    margin: 0;
-  }
-  span {
-    color: var(--muted);
-    font-size: 14px;
-  }
-}
-.runs {
-  max-height: 570px;
-  overflow-y: auto;
-  article {
-    padding: 19px 25px;
-    border-bottom: 1px solid var(--line);
-    &:last-child {
-      border-bottom: 0;
-    }
-    p {
-      margin: 12px 0 0;
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.75;
-      overflow-wrap: anywhere;
-    }
-    .run-error {
-      color: var(--danger);
-    }
-  }
-}
-.run-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  time {
-    color: var(--muted);
-    font-size: 14px;
-  }
-}
-.run-status {
-  font-size: 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-weight: 500;
-  span {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
-  }
-  &.success {
+  margin-bottom: 6px;
+  svg {
     color: var(--accent);
   }
-  &.partial,
-  &.running {
-    color: var(--warm);
-  }
-  &.failed {
-    color: var(--danger);
-  }
 }
+.sync-settings {
+  color: var(--muted);
+  display: grid;
+  gap: 14px;
+}
+.sync-settings p {
+  max-width: 78ch;
+}
+.schedule {
+  color: var(--water);
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 535;
+}
+.sync-actions,
+.run-heading,
+.history-heading {
+  flex-wrap: wrap;
+}
+.sync-note {
+  font-size: 13px;
+}
+.sync-result,
+.success {
+  color: var(--success);
+}
+.run-error,
+.failed {
+  color: var(--danger);
+}
+.partial {
+  color: var(--warm);
+}
+.date-sync {
+  border-top: 1px solid var(--line);
+  margin-top: 7px;
+  padding-top: 22px;
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+.date-sync h3 {
+  color: var(--text);
+}
+.date-sync button {
+  color: var(--text);
+}
+.run-heading,
+.history-heading {
+  justify-content: space-between;
+}
+.history-heading span,
+.run-heading time,
 .empty-runs {
   color: var(--muted);
   font-size: 14px;
-  padding: 25px;
-  margin: 0;
 }
-@media (max-width: 950px) {
-  .sync-layout {
-    grid-template-columns: 1fr;
+.run-status {
+  gap: 9px;
+  font-weight: 595;
+  span {
+    width: 7px;
+    height: 7px;
+    background: currentColor;
+    border-radius: 9px;
   }
 }
-@media (max-width: 600px) {
+.runs {
+  margin-top: 18px;
+}
+article {
+  padding: 15px 0;
+  overflow-wrap: anywhere;
+  line-height: 1.46;
+}
+article p {
+  margin-top: 7px;
+}
+article + article {
+  border-top: 1px solid var(--line);
+}
+.playful {
+  h1 {
+    font-family: var(--display);
+    font-weight: var(--display-weight);
+    font-size: clamp(28px, 3.8vw, 52px);
+    line-height: 1.16;
+  }
+  .admin-nav button.active {
+    transform: rotate(-1.3deg);
+  }
+}
+@media (min-width: 1450px) {
+  :global(#main-content:has(.admin-page)) {
+    max-width: 1430px;
+    width: calc(100% - var(--gutter) * 2);
+  }
+}
+@media (max-width: 1060px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 18px;
+    position: static;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+  }
+  .nav-choice {
+    display: grid;
+    width: min(365px, 100%);
+  }
+  .user-view {
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
   .admin-nav {
-    gap: 4px;
-    button {
-      padding: 9px 11px;
-      font-size: 14px;
-    }
+    display: none;
   }
-  .sync-settings {
-    padding: 21px;
+  .page-heading {
+    margin-bottom: 24px;
   }
-  .sync-heading h3 {
-    font-size: 15px;
+}
+@media (max-width: 680px) {
+  .page-heading {
+    align-items: start;
   }
-  .history-heading,
-  .runs article {
-    padding-inline: 20px;
+  .admin-identity {
+    font-size: 14px;
+    gap: 8px;
+    align-items: center;
+  }
+  .admin-identity span {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 3px 11px;
+  }
+  .nav-choice {
+    width: 100%;
+  }
+  .section-intro h2 {
+    font-size: 24px;
+  }
+  .tools {
+    gap: 14px;
+  }
+  .section-intro {
+    margin: 8px 0 18px;
+  }
+  .user-view {
+    font-size: 13px;
+    gap: 9px;
+  }
+  .sync-actions button {
+    width: 100%;
+  }
+  .schedule {
+    font-size: 13px;
   }
 }
 </style>

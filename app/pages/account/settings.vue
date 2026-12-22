@@ -123,12 +123,20 @@ async function logout() {
     busy.value = false;
   }
 }
+const { playful } = useDesign();
 </script>
 <template>
-  <section v-if="user" class="settings">
+  <section
+    v-if="user"
+    class="settings"
+    :class="{ playful, reset: user.passwordResetRequired }"
+  >
     <div class="page-heading">
       <h1>Настройки профиля</h1>
-      <NuxtLink v-if="user.playerId" :to="`/players/${user.playerId}`"
+      <NuxtLink
+        class="text-link"
+        v-if="user.playerId"
+        :to="`/players/${user.playerId}`"
         >К моим достижениям<AppIcon name="arrow" :size="16"
       /></NuxtLink>
     </div>
@@ -137,199 +145,358 @@ async function logout() {
     <p v-if="user.passwordResetRequired" class="status" role="status">
       Вы вошли с временным паролем. Замените его на свой, чтобы продолжить.
     </p>
-    <section v-if="!user.passwordResetRequired" class="panel profile-settings">
-      <div class="avatar-settings">
-        <UserAvatar :name="user.nickname" :url="user.avatar" class="avatar" />
-        <div>
-          <h2>Аватарка</h2>
-          <p v-if="user.avatarLocked" class="muted">
-            Администрация запретила изменение аватарки.
-          </p>
-          <template v-else
-            ><label
-              >Загрузить изображение<input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                :disabled="avatarBusy"
-                @change="uploadAvatar" /></label
-            ><small>PNG, JPEG или WebP, до 5 МБ.</small
-            ><button type="button" :disabled="avatarBusy" @click="resetAvatar">
-              Сбросить аватарку
-            </button></template
-          >
+    <div class="columns">
+      <div v-if="!user.passwordResetRequired" class="personal">
+        <section class="panel profile-settings">
+          <div class="avatar-settings">
+            <UserAvatar
+              :name="user.nickname"
+              :url="user.avatar"
+              class="avatar"
+              size="large"
+            />
+            <div>
+              <h2>{{ user.nickname }}</h2>
+              <p v-if="user.headAdmin" class="role">
+                <AppIcon name="shield" :size="16" />Главный администратор
+              </p>
+              <p v-else-if="user.seniorAdmin" class="role">
+                Старший администратор
+              </p>
+              <p v-else-if="user.permissions.length" class="role">
+                Администратор
+              </p>
+              <p v-if="user.avatarLocked" class="muted">
+                Администрация запретила изменение аватара.
+              </p>
+              <template v-else>
+                <div class="avatar-commands">
+                  <label class="bare text-link upload"
+                    >{{ avatarBusy ? "Загружаем…" : "Загрузить аватар" }}
+                    <input
+                      class="sr-only"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      :disabled="avatarBusy"
+                      @change="uploadAvatar"
+                    />
+                  </label>
+                  <button
+                    v-if="user.avatar"
+                    type="button"
+                    class="bare"
+                    :disabled="avatarBusy"
+                    @click="resetAvatar"
+                  >
+                    Сбросить аватар
+                  </button>
+                </div>
+                <small>PNG, JPEG или WebP до 5 МБ</small>
+              </template>
+            </div>
+          </div>
+          <form @submit.prevent="saveNickname">
+            <label
+              >Ник в профиле<input
+                v-model="nickname"
+                required
+                maxlength="64"
+                autocomplete="nickname" /></label
+            ><button class="primary" :disabled="busy">Сохранить ник</button>
+          </form>
+        </section>
+        <div class="settings-actions">
+          <NuxtLink
+            v-if="user.headAdmin || user.seniorAdmin || user.permissions.length"
+            class="button glass"
+            to="/admin"
+            ><AppIcon name="sliders" :size="18" /> Открыть админку</NuxtLink
+          ><button class="bare logout" :disabled="busy" @click="logout">
+            Выйти
+          </button>
         </div>
       </div>
-      <form @submit.prevent="saveNickname">
-        <label
-          >Ник в профиле<input
-            v-model="nickname"
-            required
-            maxlength="64"
-            autocomplete="nickname" /></label
-        ><button class="primary" :disabled="busy">Сохранить ник</button>
-      </form>
-      <p v-if="user.headAdmin" class="muted">Главный администратор</p>
-      <p v-else-if="user.seniorAdmin" class="senior-role">
-        Старший администратор
-      </p>
-      <p v-else-if="user.permissions.length" class="muted">Администратор</p>
-    </section>
-    <section class="panel password-settings">
-      <h2>
-        {{
-          user.passwordResetRequired
-            ? "Замените временный пароль"
-            : user.hasPassword
-              ? "Логин и пароль"
-              : "Задайте логин и пароль"
-        }}
-      </h2>
-      <form
-        v-if="user.hasPassword || user.canResetPassword"
-        @submit.prevent="savePassword"
-      >
-        <label
-          >Логин<input
-            v-model="login"
-            required
-            maxlength="64"
-            autocomplete="username"
-        /></label>
-        <label v-if="!user.canResetPassword || user.passwordResetRequired"
-          >{{
+      <section class="panel password-settings">
+        <h2>
+          {{
             user.passwordResetRequired
-              ? "Временный пароль"
-              : "Действующий пароль"
-          }}<input
-            v-model="currentPassword"
-            type="password"
-            required
-            maxlength="128"
-            autocomplete="current-password"
-        /></label>
-        <label
-          >Новый пароль<input
-            v-model="password"
-            type="password"
-            minlength="8"
-            maxlength="128"
-            required
-            autocomplete="new-password"
-        /></label>
-        <label
-          >Повторите новый пароль<input
-            v-model="confirmation"
-            type="password"
-            minlength="8"
-            maxlength="128"
-            required
-            autocomplete="new-password"
-        /></label>
-        <small
-          >Не менее 8 символов. После смены пароля другие устройства выйдут из
-          аккаунта.</small
+              ? "Замените временный пароль"
+              : user.hasPassword
+                ? "Логин и пароль"
+                : "Задайте логин и пароль"
+          }}
+        </h2>
+        <form
+          v-if="user.hasPassword || user.canResetPassword"
+          @submit.prevent="savePassword"
         >
-        <button class="primary" :disabled="busy">
-          {{ busy ? "Сохраняем…" : "Сохранить пароль" }}
-        </button>
-      </form>
-      <p v-else>
-        Для задания пароля
-        <NuxtLink to="/login">подтвердите прежний вход</NuxtLink>.
-      </p>
-    </section>
-    <div class="settings-actions">
-      <NuxtLink
-        v-if="user.headAdmin || user.seniorAdmin || user.permissions.length"
-        class="button"
-        to="/admin"
-        >Открыть админку</NuxtLink
-      ><button :disabled="busy" @click="logout">Выйти</button>
+          <label
+            >Логин<input
+              v-model="login"
+              required
+              maxlength="64"
+              autocomplete="username"
+          /></label>
+          <label v-if="!user.canResetPassword || user.passwordResetRequired"
+            >{{
+              user.passwordResetRequired
+                ? "Временный пароль"
+                : "Действующий пароль"
+            }}<input
+              v-model="currentPassword"
+              type="password"
+              required
+              maxlength="128"
+              autocomplete="current-password"
+          /></label>
+          <label
+            >Новый пароль<input
+              v-model="password"
+              type="password"
+              minlength="8"
+              maxlength="128"
+              required
+              autocomplete="new-password"
+          /></label>
+          <label
+            >Повторите новый пароль<input
+              v-model="confirmation"
+              type="password"
+              minlength="8"
+              maxlength="128"
+              required
+              autocomplete="new-password"
+          /></label>
+          <small
+            >Не менее 8 символов. После смены пароля другие устройства выйдут из
+            аккаунта.</small
+          >
+          <button class="primary" :disabled="busy">
+            {{ busy ? "Сохраняем…" : "Сохранить пароль" }}
+          </button>
+        </form>
+        <p v-else>
+          Для задания пароля
+          <NuxtLink to="/login">подтвердите прежний вход</NuxtLink>.
+        </p>
+      </section>
     </div>
+    <button
+      v-if="user.passwordResetRequired"
+      class="logout bare"
+      :disabled="busy"
+      @click="logout"
+    >
+      Выйти
+    </button>
   </section>
 </template>
 <style scoped lang="scss">
-.senior-role {
-  color: var(--success);
-}
 .settings {
-  max-width: 780px;
-  margin-inline: auto;
+  max-width: 1060px;
+  margin: auto;
 }
 .page-heading {
-  margin-bottom: 28px;
-  a {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
+  align-items: center;
 }
-.panel {
-  padding: 28px;
+h1 {
+  font-size: clamp(34px, 4.6vw, 64px);
+}
+h2 {
+  font-size: clamp(24px, 2.4vw, 32px);
+  line-height: 1.16;
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(22px, 3vw, 44px);
+}
+.avatar-settings {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-bottom: 26px;
+}
+.avatar {
+  box-shadow: var(--lift);
+}
+.role,
+.status {
+  color: var(--success);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.role {
+  font-size: 14px;
+  margin-top: 5px;
+  font-weight: 550;
+}
+.status,
+.error {
+  margin: 0 0 22px;
+  position: sticky;
+  z-index: 3;
+  top: 10px;
+  box-shadow: var(--lift);
+}
+.status {
+  background: var(--surface);
+  padding: 14px 18px;
+  font-weight: 550;
+  border-radius: var(--radius-sm);
+}
+.avatar-commands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  margin: 14px 0 4px;
+}
+.avatar-commands button,
+.upload {
+  font-size: 14px;
+  min-height: 25px;
+  line-height: 1.3;
+}
+.upload:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.profile-settings form {
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+.avatar-commands button,
+small,
+.logout {
+  color: var(--muted);
+}
+small {
+  display: block;
+  font-size: 13px;
+  font-weight: 420;
+  letter-spacing: -0.01em;
+}
+.password-settings h2 {
   margin-bottom: 22px;
-  h2 {
-    margin: 0 0 18px;
-    font-size: 23px;
-  }
 }
 form {
   display: grid;
   gap: 16px;
-  input {
-    width: 100%;
-    min-width: 0;
-  }
-  button {
-    justify-self: start;
-  }
 }
-small {
-  display: block;
-  color: var(--muted);
-  line-height: 1.6;
-}
-.avatar-settings {
-  display: flex;
-  align-items: flex-start;
-  gap: 24px;
-  margin-bottom: 28px;
-  > div {
-    flex: 1;
-    min-width: 0;
-  }
-  input {
-    max-width: 100%;
-  }
-  button {
-    margin-top: 12px;
-  }
-  small {
-    margin-top: 9px;
-  }
-}
-.avatar {
-  width: 94px;
-  height: 94px;
-  border-radius: 18px;
-  flex-shrink: 0;
+form button {
+  min-height: 46px;
 }
 .settings-actions {
+  margin-top: 24px;
+  padding: 0 6px;
   display: flex;
+  gap: 12px;
+  align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
 }
-@media (max-width: 600px) {
-  .panel {
-    padding: 22px 18px;
-  }
-  .avatar-settings {
-    gap: 16px;
-    flex-wrap: wrap;
+.logout {
+  padding: 10px;
+  min-height: 44px;
+}
+.logout:hover,
+.avatar-commands button:hover {
+  color: var(--danger);
+}
+.password-settings a {
+  color: var(--accent);
+}
+.playful {
+  h1 {
+    font-family: var(--display);
+    font-weight: var(--display-weight);
+    font-size: clamp(27px, 3.8vw, 52px);
+    line-height: 1.2;
   }
   .avatar {
-    width: 76px;
-    height: 76px;
+    transform: rotate(-5deg);
+    border: 4px solid var(--surface);
+  }
+  .profile-settings {
+    background: linear-gradient(
+      167deg,
+      color-mix(in srgb, var(--accent-soft) 64%, var(--surface)),
+      var(--surface) 52%
+    );
+    margin-top: 24px;
+  }
+}
+.reset {
+  max-width: 580px;
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  h1 {
+    font-size: clamp(32px, 3.6vw, 44px);
+  }
+  .logout {
+    margin-top: 14px;
+  }
+}
+@media (min-width: 781px) and (max-width: 1080px) {
+  .avatar {
+    width: 78px;
+    height: 78px;
+  }
+  .avatar-settings {
+    gap: 14px;
+    align-items: flex-start;
+  }
+}
+@media (max-width: 780px) {
+  .settings {
+    max-width: 540px;
+  }
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .playful .profile-settings {
+    margin-top: 0;
+  }
+  .settings-actions {
+    margin-top: 14px;
+  }
+  .avatar-settings {
+    align-items: flex-start;
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .avatar {
+    width: 74px;
+    height: 74px;
+  }
+  .avatar-commands {
+    margin-top: 10px;
+  }
+  .page-heading {
+    flex-direction: column;
+    align-items: start;
+  }
+}
+@media (max-width: 410px) {
+  .avatar {
+    width: 60px;
+    height: 60px;
+    border-radius: 15px;
+  }
+  .settings-actions {
+    padding: 0;
+  }
+  .settings-actions .button {
+    font-size: 14px;
+  }
+  .avatar-commands {
+    gap: 2px;
+  }
+  .role svg {
+    display: none;
   }
 }
 </style>

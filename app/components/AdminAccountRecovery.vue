@@ -14,16 +14,21 @@ const accounts = computed(() =>
   <section class="admin-account-recovery">
     <label>
       Аккаунт для восстановления
-      <select v-model="accountId" :disabled="busy || !accounts.length">
-        <option value="">Выбери аккаунт</option>
-        <option
-          v-for="account in accounts"
-          :key="account.id"
-          :value="account.id"
-        >
-          {{ account.displayName || account.login }} · {{ account.login }}
-        </option>
-      </select>
+      <ChoiceMenu
+        label="Аккаунт для восстановления"
+        v-model="accountId"
+        :disabled="busy || !accounts.length"
+        search="Ник или логин"
+        :options="[
+          { label: 'Выберите аккаунт', value: '' },
+          ...accounts.map((a) => ({
+            value: a.id,
+            label: a.displayName || a.login,
+            hint: a.login,
+            avatar: null,
+          })),
+        ]"
+      />
     </label>
     <AccountPasswordReset
       v-if="

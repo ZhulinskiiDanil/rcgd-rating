@@ -63,78 +63,59 @@ const visibleRows = computed(() =>
 </template>
 
 <style scoped lang="scss">
-.regional-victors {
-  width: 100%;
-  margin: 0 0 30px;
-  h2 {
-    margin: 0 0 16px;
-    color: var(--muted);
-    font: inherit;
-    font-size: 14px;
-  }
+.regional-victors h2 {
+  font: 550 15px var(--ui);
+  color: var(--muted);
+  letter-spacing: -0.02em;
+  margin-bottom: 5px;
 }
 .region-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-  gap: 16px;
-  padding: 16px 0;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  align-items: start;
+  padding: 13px 0;
   border-top: 1px solid var(--line);
-  &:last-child {
-    border-bottom: 1px solid var(--line);
-  }
-}
-.region-label {
   font-size: 15px;
-  color: var(--text);
-  line-height: 1.6;
 }
-.region-heading {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-}
-.rk-victor {
-  font-size: 13px;
-  color: var(--muted);
-}
+.region-heading,
 .region-result {
-  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-wrap: anywhere;
 }
 .victor-names {
   display: flex;
-  gap: 4px 12px;
   flex-wrap: wrap;
-  a {
-    color: var(--accent);
-    font-size: 17px;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-    text-decoration: none;
-    &:hover {
-      text-decoration: underline;
-    }
-  }
+  gap: 6px 12px;
 }
-.date-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px 10px;
-  margin-top: 5px;
+.victor-names a {
+  font-size: 16px;
+  line-height: 1.42;
+  font-weight: 660;
+}
+.victor-names a:hover {
+  color: var(--accent);
+}
+.date-line,
+.unknown {
   font-size: 13px;
   color: var(--muted);
 }
-.unknown {
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.55;
+.date-line span {
+  display: block;
 }
-@media (max-width: 520px) {
+.rk-victor {
+  font-weight: 550;
+  color: var(--warm);
+}
+@media (max-width: 480px) {
   .region-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
-  }
-  .region-label {
     font-size: 14px;
+  }
+  .victor-names a {
+    font-size: 15px;
   }
 }
 </style>
