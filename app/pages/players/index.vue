@@ -20,6 +20,7 @@ const filteredPlayers = computed(
       (p) =>
         !p.hidden &&
         !p.deletedAt &&
+        p.rank !== null &&
         p.name.toLowerCase().includes(search.value.trim().toLowerCase()) &&
         (!district.value || p.districtId === Number(district.value)) &&
         (!region.value || districts.value.some((d) => d.id === p.districtId)),
@@ -84,8 +85,10 @@ useHead({ title: "Рейтинг игроков · СПб Demonlist" });
       <NuxtLink to="/players" aria-current="page"
         ><AppIcon name="users" /> Игроки
         <span>{{
-          data?.players.filter((player) => !player.hidden && !player.deletedAt)
-            .length ?? 0
+          data?.players.filter(
+            (player) =>
+              !player.hidden && !player.deletedAt && player.rank !== null,
+          ).length ?? 0
         }}</span></NuxtLink
       >
       <NuxtLink to="/districts"><AppIcon name="map" /> Районы</NuxtLink>

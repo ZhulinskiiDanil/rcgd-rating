@@ -246,6 +246,19 @@ export function regionalFirstVictors(
     );
 }
 
+// The verification has its own badge. A second badge requires an actual victor
+// in the same region, even if a legacy record still has the automatic first flag.
+export function isProfileFirst(
+  regions: RegionalFirstVictor[],
+  playerId: number,
+) {
+  return regions.some(
+    ({ victors }) =>
+      victors.some((v) => !v.isVerifier) &&
+      victors.some((v) => v.playerId === playerId),
+  );
+}
+
 export function firstLevelVictors(
   data: VictorData,
   levelId: number,

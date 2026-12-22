@@ -91,6 +91,56 @@ function orderLevels(eligible: Level[]): Level[] {
   return ordered;
 }
 
+// An explicit placement is an insertion point, never a permanent pin. Preserve
+// the gap between the surviving global entries, then insert newcomers above it.
+// This also handles two adjacent local levels and entries pushed past #150.
+function insertWithLocals(before: Level[], next: Level[]) {
+  const local = next.filter(
+    (l) => l.globalRank === null && l.manualPosition != null,
+  );
+  if (!local.length) return next;
+  const global = next.filter((l) => l.globalRank !== null);
+  const known = new Set(global.map((l) => l.id));
+  const pending = new Map(local.map((l) => [l.id, l]));
+  const surviving = new Set<number>();
+  const gaps = new Map<number, Level[]>();
+  for (const old of before) {
+    if (known.has(old.id)) {
+      surviving.add(old.id);
+      continue;
+    }
+    const l = pending.get(old.id);
+    if (
+      !l ||
+      l.manualPosition !== old.manualPosition ||
+      old.globalRank !== null
+    )
+      continue;
+    const slot = surviving.size;
+    if (!gaps.has(slot)) gaps.set(slot, []);
+    gaps.get(slot)!.push(l);
+    pending.delete(old.id);
+  }
+  const ordered: Level[] = [];
+  let cursor = 0;
+  for (const level of global) {
+    if (surviving.has(level.id)) ordered.push(...(gaps.get(cursor++) ?? []));
+    ordered.push(level);
+  }
+  ordered.push(...(gaps.get(cursor) ?? []));
+  // An intentional admin move, including a new local placed immediately before another one.
+  let lastInserted = -1;
+  for (const entry of pending.values()) {
+    const target = Math.min(
+      ordered.length,
+      Math.max(lastInserted + 1, entry.manualPosition! - 1),
+    );
+    ordered.splice(target, 0, entry);
+    lastInserted = target;
+  }
+  return ordered;
+}
+
 export type ListTier = "main" | "extended" | "legacy";
 export function listTier(level: Level): ListTier | null {
   if (level.listExcluded || level.deletedAt || level.equivalentToId)
@@ -112,10 +162,15 @@ export const hasLevelPage = (level: Level) =>
 export function reconcileList(
   data: DataSet,
   now = new Date().toISOString(),
+  before?: DataSet,
 ): Level[] {
-  const positions = new Map(
-    completedLevels(data).map((level, i) => [level.id, i + 1]),
-  );
+  const ordered = completedLevels(data);
+  const merged =
+    before &&
+    ordered.some((l) => l.manualPosition != null && l.globalRank === null)
+      ? insertWithLocals(completedLevels(before), ordered)
+      : ordered;
+  const positions = new Map(merged.map((level, i) => [level.id, i + 1]));
   const proofIds = completedIds(data);
   const boundary = listBoundary(data.levels);
   return data.levels.map((level) => {
@@ -144,6 +199,13 @@ export function reconcileList(
       ...level,
       status,
       localRank: current ? position : null,
+      manualPosition:
+        before &&
+        position &&
+        level.globalRank === null &&
+        level.manualPosition != null
+          ? position
+          : level.manualPosition,
       enteredAt: current && !wasCurrent ? now : level.enteredAt,
       exitedAt:
         status === "legacy"
@@ -198,7 +260,7 @@ export function hypotheticalPosition(
   if (existing >= 0) return existing + 1;
   if (level.globalRank === null && !level.manualPosition) return null;
   return (
-    orderLevels([...completed, level]).findIndex(
+    insertWithLocals(completed, orderLevels([...completed, level])).findIndex(
       (item) => item.id === level.id,
     ) + 1
   );
@@ -226,10 +288,17 @@ export function progressPosition(
   return Number.isFinite(result) && result <= EMPTY_POSITION ? result : null;
 }
 
-export function powerMean(positions: number[]): number {
-  const sum = positions.reduce((total, h) => total + 1 / Math.cbrt(h), 0);
-  return (positions.length / sum) ** 3;
+export function geometricMean(positions: number[]): number {
+  // At most six factors in [1, 150]. Use the full positions, including fractional progress.
+  if (!positions.length) return EMPTY_POSITION;
+  if (positions.every((p) => p === positions[0])) return positions[0]!;
+  return (
+    positions.reduce((product, h) => product * h, 1) ** (1 / positions.length)
+  );
 }
+
+export const hasRatedResult = (ranking: Ranking) =>
+  ranking.top.some((result) => result.kind !== "empty");
 
 export function topSix(results: RatedResult[]): Ranking {
   const unique = new Map<number, RatedResult>();
@@ -257,9 +326,7 @@ export function topSix(results: RatedResult[]): Ranking {
     });
   return {
     top,
-    score: top.every((result) => result.position === EMPTY_POSITION)
-      ? EMPTY_POSITION
-      : powerMean(top.map((result) => result.position)),
+    score: geometricMean(top.map((result) => result.position)),
   };
 }
 

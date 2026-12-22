@@ -86,9 +86,7 @@ describe("Причины перестановок уровней", () => {
         )
         .run(),
     );
-    expect(publicEvents("level").map((event) => event.entityId)).toEqual([
-      200, 75, 150,
-    ]);
+    expect(publicEvents("level").map((event) => event.entityId)).toEqual([200]);
     expect(
       one<{ note: string }>("SELECT note FROM levelHistory WHERE levelId=75")
         ?.note,
@@ -101,7 +99,7 @@ describe("Причины перестановок уровней", () => {
         ?.note,
     ).toBe("New level поставлен выше этого уровня");
     expect(publicEvents("level")[0]?.title).toBe(
-      "New level поставлен в топ на 13 место выше Level 13 и ниже Level 12",
+      "New level поставлен в топ на 13 место, выше Level 13 ниже Level 12, Level 75 вылетает в Extended list, Level 150 вылетает в Legacy list",
     );
     expect(publicEvents("level")[0]?.title).not.toMatch(/[«»"]/);
   });
@@ -114,7 +112,7 @@ describe("Причины перестановок уровней", () => {
         .run(),
     );
     expect(publicEvents("level")[0]?.title).toBe(
-      "Silent Club поставлен в топ на 93 место выше Level 93 и ниже Level 92",
+      "Silent Club поставлен в топ на 93 место, выше Level 93 ниже Level 92, Level 150 вылетает в Legacy list",
     );
     expect(
       one<any>(

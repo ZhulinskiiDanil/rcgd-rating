@@ -4,6 +4,7 @@ import {
   effectivePercent,
   isCurrentLevel,
   playerRating,
+  hasRatedResult,
   rankEntries,
   reconcileList,
   withinListBoundary,
@@ -22,24 +23,21 @@ function rankings(
   type: ForecastEntity,
 ): (Ranking & { id: number; rank: number | null })[] {
   const completed = completedLevels(data);
-  if (type === "players")
-    return rankEntries(
-      data.players
-        .filter((p) => !p.deletedAt && !p.hidden)
-        .map((p) => ({ id: p.id, ...playerRating(data, p.id, completed) })),
-    );
-  const entries = data.districts.map((d) => ({
-    id: d.id,
-    ...districtRating(data, d.id, completed),
-  }));
-  const active = entries.filter((d) =>
-    d.top.some((r) => r.kind === "completion"),
-  );
+  const entries =
+    type === "players"
+      ? data.players
+          .filter((p) => !p.deletedAt && !p.hidden)
+          .map((p) => ({ id: p.id, ...playerRating(data, p.id, completed) }))
+      : data.districts.map((d) => ({
+          id: d.id,
+          ...districtRating(data, d.id, completed),
+        }));
+  const active = entries.filter(hasRatedResult);
   const ranked = rankEntries(active);
   return [
     ...ranked,
     ...entries
-      .filter((d) => !active.includes(d))
+      .filter((d) => !hasRatedResult(d))
       .map((d) => ({ ...d, rank: null })),
   ];
 }
@@ -169,7 +167,7 @@ export function forecastRating(
         });
     }
   }
-  data.levels = reconcileList(data);
+  data.levels = reconcileList(data, undefined, source);
   const after = rankings(data, type).find((r) => r.id === entityId) ?? {
     id: entityId,
     rank: null,

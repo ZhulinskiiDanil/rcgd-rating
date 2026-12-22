@@ -48,7 +48,7 @@ describe("Границы листа, удаления и история", () => 
       one<any>("SELECT status,localRank FROM levels WHERE id=151"),
     ).toEqual({ status: "catalog", localRank: null });
   });
-  it("разделяет постановку и переходы 75/150 на события с подробной историей уровней", () => {
+  it("объединяет постановку и переходы 75/150 с подробной историей уровней", () => {
     mutate("New", null, () =>
       db()
         .prepare(
@@ -59,12 +59,10 @@ describe("Границы листа, удаления и история", () => 
     const events = all<any>(
       "SELECT * FROM changes WHERE public=1 AND kind='level' ORDER BY id",
     );
-    expect(events).toHaveLength(3);
+    expect(events).toHaveLength(1);
     expect(events[0].title).toContain("New hardest поставлен в топ на 1 место");
     expect(events.map((e) => e.title)).toEqual([
-      "New hardest поставлен в топ на 1 место выше Level 1",
-      "Level 75 вылетает в Extended list",
-      "Level 150 вылетает в Legacy list",
+      "New hardest поставлен в топ на 1 место, выше Level 1, Level 75 вылетает в Extended list, Level 150 вылетает в Legacy list",
     ]);
     expect(all("SELECT * FROM levelHistory")).toHaveLength(151);
     expect(
@@ -231,5 +229,213 @@ describe("Границы листа, удаления и история", () => 
       status: "catalog",
       localRank: null,
     });
+  });
+});
+
+describe("Постановки, ручные места и приравнивания", () => {
+  function local(id: number, position: number) {
+    mutate("Локальная постановка", null, () =>
+      db()
+        .prepare(
+          "INSERT INTO levels(id,name,manualPosition,verifiedLocal) VALUES (?,?,?,1)",
+        )
+        .run(id, "Local " + id, position),
+    );
+  }
+  function globalEntry(id: number, rank: number) {
+    mutate("Постановка", null, () =>
+      db()
+        .prepare(
+          "INSERT INTO levels(id,name,globalRank,verifiedLocal) VALUES (?,?,?,1)",
+        )
+        .run(id, "New " + id, rank),
+    );
+  }
+  function places() {
+    return all(
+      "SELECT id,manualPosition,localRank,status FROM levels WHERE manualPosition IS NOT NULL ORDER BY manualPosition",
+    );
+  }
+  it("двигает два соседних локальных уровня только при постановке выше, учитывает перенос и повторный пересчёт", () => {
+    local(201, 4);
+    local(202, 5);
+    globalEntry(210, 1.5);
+    globalEntry(211, 12.5);
+    mutate("Пересчёт", null, () => {});
+    expect(places()).toEqual([
+      { id: 201, manualPosition: 5, localRank: 5, status: "main" },
+      { id: 202, manualPosition: 6, localRank: 6, status: "main" },
+    ]);
+    local(203, 5);
+    expect(places()).toMatchObject([
+      { id: 203, localRank: 5 },
+      { id: 201, localRank: 6 },
+      { id: 202, localRank: 7 },
+    ]);
+    mutate("Перенос", null, () =>
+      db().exec("UPDATE levels SET manualPosition=12 WHERE id=201"),
+    );
+    expect(places()).toMatchObject([
+      { id: 203, localRank: 5 },
+      { id: 202, localRank: 6 },
+      { id: 201, localRank: 12 },
+    ]);
+    mutate("Удаление", null, () =>
+      db().exec("UPDATE levels SET listExcluded=1 WHERE id=210"),
+    );
+    expect(places()).toMatchObject([
+      { id: 203, localRank: 4 },
+      { id: 202, localRank: 5 },
+      { id: 201, localRank: 11 },
+    ]);
+  });
+  it("даёт игроку место за реальный #150, скрывает после ухода всех уровней в Legacy, восстанавливает при возврате", () => {
+    local(200, 150);
+    mutate("Результат", null, () =>
+      db().exec(
+        "INSERT INTO players(id,name) VALUES(1,'Last'); INSERT INTO records(playerId,levelId,manualPercent) VALUES(1,200,100);",
+      ),
+    );
+    expect(rankings().players[0]).toMatchObject({ rank: 1, score: 150 });
+    globalEntry(210, 1.5);
+    expect(places()).toEqual([
+      { id: 200, manualPosition: 151, localRank: null, status: "legacy" },
+    ]);
+    expect(rankings().players[0]).toMatchObject({
+      id: 1,
+      rank: null,
+      score: 150,
+    });
+    mutate("Убрали", null, () =>
+      db().exec("UPDATE levels SET listExcluded=1 WHERE id=210"),
+    );
+    expect(places()).toEqual([
+      { id: 200, manualPosition: 150, localRank: 150, status: "extended" },
+    ]);
+    expect(rankings().players[0]).toMatchObject({ rank: 1, score: 150 });
+  });
+  it("будущий рейтинг предсказывает ту же позицию и балл при сдвиге ручного уровня", async () => {
+    const { forecastRating } = await import("../shared/utils/forecast");
+    local(200, 6);
+    db().exec(
+      "INSERT INTO players(id,name) VALUES(1,'Local'); INSERT INTO records(playerId,levelId,manualPercent) VALUES(1,200,100); INSERT INTO levels(id,name,globalRank) VALUES(210,'New in GDL',2.5)",
+    );
+    const source = dataset();
+    const predicted = forecastRating(source, "players", 1, [
+      { levelId: 210, percent: 100 },
+    ]);
+    expect(predicted.levels.find((l) => l.id === 200)?.localRank).toBe(7);
+    expect(source.levels.find((l) => l.id === 200)?.localRank).toBe(6);
+    mutate("Подтверждён", null, () =>
+      db().exec(
+        "INSERT INTO records(playerId,levelId,manualPercent) VALUES(1,210,100)",
+      ),
+    );
+    expect(rankings().players[0]?.score).toBeCloseTo(
+      (3 * 7 * 150 ** 4) ** (1 / 6),
+      9,
+    );
+    expect(predicted.after.score).toBeCloseTo(rankings().players[0]!.score, 9);
+  });
+  it("снимает приравнивание только при получении номера GDL, сохраняя id, обложку и запись", () => {
+    mutate("Приравнен", null, () =>
+      db().exec(
+        "INSERT INTO players(id,name) VALUES(1,'Solo'); INSERT INTO levels(id,name,ingameId,equivalentToId,listExcluded,previewImage) VALUES(200,'Alternate',111,17,1,'test.jpg'); INSERT INTO records(id,playerId,levelId,manualPercent) VALUES(17,1,200,100)",
+      ),
+    );
+    expect(rankings().players[0]?.top[0]).toMatchObject({
+      levelId: 200,
+      position: 17,
+    });
+    const sync = (placement: number | null) =>
+      mutate("Синхронизация", null, () =>
+        applyGlobal(
+          [
+            ...globals,
+            { id: 4700, name: "New alias", ingame_id: 111, placement },
+          ],
+          null,
+        ),
+      );
+    sync(null);
+    expect(
+      one("SELECT gdlId,equivalentToId,localRank FROM levels WHERE id=200"),
+    ).toEqual({ gdlId: 4700, equivalentToId: 17, localRank: null });
+    sync(2.5);
+    sync(2.5);
+    expect(
+      one(
+        "SELECT id,listExcluded,status,localRank,equivalentToId,previewImage FROM levels WHERE gdlId=4700",
+      ),
+    ).toEqual({
+      id: 200,
+      listExcluded: 0,
+      status: "main",
+      localRank: 3,
+      equivalentToId: null,
+      previewImage: "test.jpg",
+    });
+    expect(
+      one("SELECT levelId,manualPercent FROM records WHERE id=17"),
+    ).toEqual({ levelId: 200, manualPercent: 100 });
+    expect(rankings().players[0]?.top[0]).toMatchObject({
+      levelId: 200,
+      position: 3,
+    });
+    expect(
+      all(
+        "SELECT id FROM changes WHERE public=1 AND kind='level' AND entityId=200",
+      ),
+    ).toHaveLength(1);
+  });
+  it("не связывает приравненный уровень с одноимённым уровнем другого игрового ID", () => {
+    db().exec(
+      "INSERT INTO levels(id,name,ingameId,equivalentToId) VALUES(200,'Other Game',111,17)",
+    );
+    applyGlobal(
+      [
+        ...globals,
+        { id: 4700, name: "Other Game", ingame_id: 222, placement: 2 },
+      ],
+      null,
+    );
+    expect(one("SELECT gdlId,equivalentToId FROM levels WHERE id=200")).toEqual(
+      { gdlId: null, equivalentToId: 17 },
+    );
+  });
+  it("при нескольких постановках объединяет только собственные последствия каждой", () => {
+    mutate("Две постановки", null, () =>
+      db().exec(
+        "INSERT INTO levels(id,name,globalRank,verifiedLocal) VALUES(200,'Alpha',8.5,1),(201,'Beta',99.5,1)",
+      ),
+    );
+    const events = all<{ id: number; title: string }>(
+      "SELECT id,title FROM changes WHERE kind='level' AND public=1 ORDER BY entityId",
+    );
+    expect(events.map((e) => e.title)).toEqual([
+      "Alpha поставлен в топ на 9 место, выше Level 9 ниже Level 8, Level 75 вылетает в Extended list, Level 150 вылетает в Legacy list",
+      "Beta поставлен в топ на 101 место, выше Level 100 ниже Level 99, Level 149 вылетает в Legacy list",
+    ]);
+    expect(
+      all(
+        "SELECT levelId,changeId,note FROM levelHistory WHERE levelId IN(75,149,150) ORDER BY levelId",
+      ),
+    ).toEqual([
+      {
+        levelId: 75,
+        changeId: events[0]!.id,
+        note: "Alpha поставлен выше этого уровня",
+      },
+      {
+        levelId: 149,
+        changeId: events[1]!.id,
+        note: "Beta поставлен выше этого уровня",
+      },
+      {
+        levelId: 150,
+        changeId: events[0]!.id,
+        note: "Alpha поставлен выше этого уровня",
+      },
+    ]);
   });
 });

@@ -28,14 +28,11 @@ const linkedLevels = computed(
     </div>
     <p
       v-if="showFormula"
-      class="power-formula"
-      aria-label="Степенное среднее степени минус одна треть"
+      class="geometric-formula"
+      aria-label="Среднее геометрическое шести результатов"
     >
-      (6 / ({{
-        rating.top
-          .map((result) => "1/∛" + formatPosition(result.position))
-          .join(" + ")
-      }}))³ = {{ formatScore(rating.score) }}
+      ⁶√({{ rating.top.map((r) => formatPosition(r.position)).join(" × ") }}) =
+      {{ formatScore(rating.score) }}
     </p>
     <div class="table-wrap" tabindex="0">
       <table aria-label="Расчёт рейтинга по шести лучшим результатам">
@@ -89,7 +86,7 @@ const linkedLevels = computed(
   </div>
 </template>
 <style scoped lang="scss">
-.power-formula {
+.geometric-formula {
   margin: 0;
   padding: 0 24px 20px;
   font-size: 16px;

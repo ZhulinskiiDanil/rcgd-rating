@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { resolveDatabasePath } from "./path";
 import { migrateAudit } from "../services/admin-undo";
+import { migratePlacementGroups } from "./placement-groups";
 import { migrateEventRevision } from "./event-revision";
 import { migrateCommunity } from "./community";
 import { migrateAccountSecurity } from "./account-security";
@@ -75,6 +76,7 @@ export function db() {
     migrateRatingHistory(connection);
     migrateRecordControls(connection);
     migrateEventRevision(connection);
+    migratePlacementGroups(connection);
     migrateAudit(connection);
     connection.pragma("recursive_triggers = ON");
     const cities = [

@@ -8,7 +8,13 @@ import {
 } from "../server/database/event-revision";
 import { undoAction, withAudit } from "../server/services/admin-undo";
 import { auditDetails, listAdminAudit } from "../server/services/admin-audit";
-import { regionalFirstVictors } from "../shared/utils/victors";
+import Database from "better-sqlite3";
+import {
+  migratePlacementGroups,
+  placementRevision,
+  snapshotBeforeGrouping,
+} from "../server/database/placement-groups";
+import { isProfileFirst, regionalFirstVictors } from "../shared/utils/victors";
 
 process.env.DATABASE_PATH = join(
   mkdtempSync(join(tmpdir(), "spb-release-")),
@@ -170,6 +176,66 @@ describe("Обновление истории", () => {
     expect(all("SELECT entityId,title FROM changes ORDER BY id")).toEqual(
       titles.map((title, i) => ({ title, entityId: i + 1 })),
     );
+    db().prepare("DELETE FROM settings WHERE key=?").run(placementRevision);
+    const displaced = one<{ id: number }>(
+      "SELECT id FROM changes WHERE entityId=6",
+    )!;
+    const hid = db()
+      .prepare(
+        "INSERT INTO ratingHistory(entityType,entityId,rank,score,results,reason,changeId) VALUES('players',1,1,1,'[]','Рекорд',?)",
+      )
+      .run(displaced.id).lastInsertRowid;
+    db()
+      .prepare(
+        "INSERT INTO ratingHistoryCauses(historyId,changeId) VALUES (?,?)",
+      )
+      .run(hid, displaced.id);
+    migratePlacementGroups(db());
+    migratePlacementGroups(db());
+    const events = all<{ id: number; title: string }>(
+      "SELECT id,title FROM changes WHERE public=1 AND deletedAt IS NULL ORDER BY entityId",
+    );
+    expect(events.map((e) => e.title)).toEqual([
+      "CHROMA FINALE поставлен в топ на 124 место, выше A ниже B, Sonic Wave вылетает в Legacy list",
+      "SUPER SERIOUS WORLD поставлен в топ на 125 место, выше A ниже B, Sonic Wave Rebirth вылетает в Legacy list",
+      "EUPHORIA поставлен в топ на 126 место, выше A ниже B, Icotact вылетает в Legacy list",
+    ]);
+    expect(
+      all("SELECT changeId FROM ratingHistoryCauses WHERE historyId=?", hid),
+    ).toEqual([{ changeId: events[0]!.id }]);
+    expect(one("SELECT changeId FROM ratingHistory WHERE id=?", hid)).toEqual({
+      changeId: events[0]!.id,
+    });
+    expect(db().pragma("foreign_key_check")).toEqual([]);
+  });
+  it("проверяет независимую резервную копию до миграции", () => {
+    logChange("level", 1, "Исходное событие", null, null);
+    const path = snapshotBeforeGrouping(db());
+    db().exec("UPDATE changes SET title='Изменено'");
+    const copy = new Database(path, { readonly: true, fileMustExist: true });
+    try {
+      expect(copy.pragma("integrity_check", { simple: true })).toBe("ok");
+      expect(copy.prepare("SELECT title FROM changes").pluck().get()).toBe(
+        "Исходное событие",
+      );
+    } finally {
+      copy.close();
+    }
+  });
+  it("оставляет у единственного верифера только отметку верификации в профиле", () => {
+    db().exec(
+      "UPDATE levels SET verificationPlayerId=1,verificationRegion='spb' WHERE id=1; INSERT INTO records(playerId,levelId,manualPercent,achievedAt,isVerifier) VALUES(1,1,100,'2026-01-01',1)",
+    );
+    mutate("Верификация", null, () => {});
+    expect(isProfileFirst(regionalFirstVictors(dataset(), 1), 1)).toBe(false);
+    mutate("Виктор", null, () =>
+      db().exec(
+        "INSERT INTO records(playerId,levelId,manualPercent,achievedAt) VALUES(2,1,100,'2026-01-02')",
+      ),
+    );
+    const regions = regionalFirstVictors(dataset(), 1);
+    expect(isProfileFirst(regions, 1)).toBe(true);
+    expect(isProfileFirst(regions, 2)).toBe(true);
   });
   it("отмечает верифера из карточки и следующего игрока, включая первенство РК", () => {
     db()

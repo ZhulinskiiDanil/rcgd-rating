@@ -180,12 +180,12 @@ describe("Рейтинг", () => {
   });
   it("пустые результаты дают ровно 150", () =>
     expect(topSix([]).score).toBe(150));
-  it("считает степенное среднее −1/3 шести наименьших позиций, отбрасывая наибольшую", () => {
+  it("считает среднее геометрическое шести наименьших позиций, отбрасывая наибольшую", () => {
     const d = data();
     d.records = Array.from({ length: 7 }, (_, i) =>
       record(i + 1, 1, i + 1, 100),
     );
-    expect(playerRating(d, 1).score).toBeCloseTo(2.8094992228070867, 10);
+    expect(playerRating(d, 1).score).toBeCloseTo(Math.pow(720, 1 / 6), 10);
     expect(playerRating(d, 1).top).toHaveLength(6);
     expect(playerRating(d, 1).top.map((result) => result.position)).toEqual([
       1, 2, 3, 4, 5, 6,
@@ -194,7 +194,7 @@ describe("Рейтинг", () => {
   it("дополняет отсутствующие результаты значением 150", () => {
     const d = data();
     d.records = [record(1, 1, 1, 100)];
-    expect(playerRating(d, 1).score).toBeCloseTo(29.536087168532106, 10);
+    expect(playerRating(d, 1).score).toBeCloseTo(Math.pow(150 ** 5, 1 / 6), 10);
   });
   it("даёт 4h на лист-проценте и 2h на эндинге", () => {
     expect(progressPosition(10, 50, 50, 90)).toBeCloseTo(40);

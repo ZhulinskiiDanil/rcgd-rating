@@ -9,7 +9,7 @@ import {
   listBoundary,
 } from "#shared/utils/rating";
 import { formatScore, formatPosition } from "#shared/utils/presentation";
-import { regionalFirstVictors } from "#shared/utils/victors";
+import { regionalFirstVictors, isProfileFirst } from "#shared/utils/victors";
 import { recordVideoUrl } from "#shared/utils/record-video";
 import { playerNeighbors } from "#shared/utils/player-navigation";
 const route = useRoute(),
@@ -173,9 +173,7 @@ const firstRecordIds = computed(() =>
   data.value
     ? completed.value
         .filter((record) =>
-          regionalFirstVictors(data.value!, record.levelId).some((region) =>
-            region.victors.some((victor) => victor.playerId === id),
-          ),
+          isProfileFirst(regionalFirstVictors(data.value!, record.levelId), id),
         )
         .map((record) => record.id)
     : [],
@@ -218,7 +216,10 @@ const personalResults = computed(() =>
           recordId: record.id,
           video: recordVideoUrl(record),
           achievedAt: record.achievedAt,
-          isFirstRk: !!record.isFirstRk,
+          isFirstRk:
+            !!record.isFirstRk &&
+            !record.isVerifier &&
+            level.verificationPlayerId !== id,
           isVerifier: !!record.isVerifier || level.verificationPlayerId === id,
           equivalent: level.equivalentToId
             ? (levelMap.value.get(level.equivalentToId)?.name ??
@@ -347,12 +348,23 @@ useHead({ title: () => `${player.value?.name} · СПб Demonlist` });
           ><strong v-else>Нет результатов</strong
           ><span v-if="hardestResult?.kind === 'progress'"
             >{{ formatPosition(hardestResult.percent) }}%</span
-          ><span v-if="hardest?.equivalentToId"
+          ><span v-if="hardestPosition"
+            >#{{ hardestPosition }} в СПб<template
+              v-if="hardest?.equivalentToId"
+            >
+              (приравнен к
+              {{
+                levelMap.get(hardest.equivalentToId)?.name ??
+                "удалённому уровню"
+              }})</template
+            ></span
+          >
+          <span v-else-if="hardest?.equivalentToId"
             >Приравнен к
             {{
               levelMap.get(hardest.equivalentToId)?.name ?? "удалённому уровню"
             }}</span
-          ><span v-else-if="hardestPosition">#{{ hardestPosition }} в СПб</span>
+          >
         </div>
       </div>
     </div>

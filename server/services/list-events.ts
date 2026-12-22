@@ -215,6 +215,79 @@ function movedLevels(before: Level[], after: Level[]) {
   );
 }
 
+export interface ListFragment {
+  entityId: number | null;
+  title: string;
+}
+
+export function placementTitle(title: string) {
+  return title
+    .replace(/(поставлен в топ на \d+ место),? (?=выше |ниже )/g, "$1, ")
+    .replace(/(поставлен в топ на \d+ место, выше .+?) и ниже /g, "$1 ниже ");
+}
+
+// A placement is the cause. Falling out of the first 75 or 150 is a consequence.
+// Replaying entrants from highest to lowest means the former #150 falls before #149.
+export function groupPlacements(
+  fragments: ListFragment[],
+  movements: LevelMovement[],
+) {
+  const moves = new Map(movements.map((m) => [m.levelId, m]));
+  const events = fragments.map((f) => ({
+    ...f,
+    title: placementTitle(f.title),
+    members: f.entityId === null ? [] : [f.entityId],
+  }));
+  const keyed = new Map(
+    events.flatMap((e) =>
+      e.entityId === null ? [] : [[e.entityId, e] as const],
+    ),
+  );
+  const placed = movements
+    .filter(
+      (m) =>
+        m.fromRank === null &&
+        m.fromTier === null &&
+        m.toRank !== null &&
+        keyed
+          .get(m.levelId)
+          ?.title.startsWith(
+            withoutHistoryQuotes(m.name) + " поставлен в топ на ",
+          ),
+    )
+    .sort((a, b) => a.toRank! - b.toRank!);
+  if (!placed.length) return events;
+  const consumed = new Set<number>();
+  for (const boundary of [75, 150]) {
+    const target = boundary === 75 ? "extended" : "legacy";
+    const source = boundary === 75 ? "main" : "extended";
+    const candidates = placed.filter((m) => m.toRank! <= boundary);
+    const displaced = [...moves.values()]
+      .filter(
+        (m) =>
+          m.fromTier === source &&
+          m.toTier === target &&
+          m.fromRank !== null &&
+          keyed.get(m.levelId)?.title ===
+            withoutHistoryQuotes(m.name) + " вылетает в " + tierNames[target],
+      )
+      .sort((a, b) => b.fromRank! - a.fromRank!);
+    // If there were empty slots, the first placements filled them without a drop.
+    const first = Math.max(0, candidates.length - displaced.length);
+    for (const [offset, m] of displaced.entries()) {
+      const cause = candidates[first + offset];
+      if (!cause) break;
+      const event = keyed.get(cause.levelId)!;
+      event.title += ", " + keyed.get(m.levelId)!.title;
+      event.members.push(m.levelId);
+      consumed.add(m.levelId);
+      m.note =
+        withoutHistoryQuotes(cause.name) + " поставлен выше этого уровня";
+    }
+  }
+  return events.filter((e) => e.entityId === null || !consumed.has(e.entityId));
+}
+
 export function describeListChanges(before: Level[], after: Level[]) {
   const previous = new Map(before.map((level) => [level.id, level]));
   const current = after
@@ -343,14 +416,17 @@ export function describeListChanges(before: Level[], after: Level[]) {
   ];
   if (!descriptions.length)
     descriptions.push("Обновлён порядок уровней в листе");
-  const events = descriptions.map((title, i) => ({
-    title: withoutHistoryQuotes(title),
-    entityId: subjects[i]?.levelId ?? null,
-  }));
+  const events = groupPlacements(
+    descriptions.map((title, i) => ({
+      title: withoutHistoryQuotes(title),
+      entityId: subjects[i]?.levelId ?? null,
+    })),
+    movements,
+  );
   return {
     events,
-    title: withoutHistoryQuotes(descriptions.join(", ")),
+    title: events.map((e) => e.title).join(", "),
     movements,
-    entityId: primary.length === 1 ? primary[0]!.levelId : null,
+    entityId: events.length === 1 ? events[0]!.entityId : null,
   };
 }

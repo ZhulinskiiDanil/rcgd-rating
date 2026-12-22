@@ -283,7 +283,7 @@ export function applyGlobal(
     }
     if (match) {
       db()
-        .prepare("UPDATE levels SET gdlId=?,manualPosition=NULL WHERE id=?")
+        .prepare("UPDATE levels SET gdlId=? WHERE id=?")
         .run(level.id, match.id);
       matched.add(match.id);
       existing.set(level.id, { ...match, gdlId: level.id });
@@ -299,7 +299,13 @@ export function applyGlobal(
     }
   }
   const upsert = db().prepare(
-    `INSERT INTO levels(gdlId,name,globalRank,creator,video,ingameId,length,gameVersion) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(gdlId) DO UPDATE SET name=excluded.name,globalRank=excluded.globalRank,creator=excluded.creator,video=excluded.video,ingameId=excluded.ingameId,length=COALESCE(excluded.length,levels.length),gameVersion=CASE WHEN levels.gameVersion='' THEN excluded.gameVersion ELSE levels.gameVersion END`,
+    `INSERT INTO levels(gdlId,name,globalRank,creator,video,ingameId,length,gameVersion) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(gdlId) DO UPDATE SET
+      name=excluded.name,globalRank=excluded.globalRank,creator=excluded.creator,
+      listExcluded=CASE WHEN excluded.globalRank IS NOT NULL AND levels.equivalentToId IS NOT NULL THEN 0 ELSE levels.listExcluded END,
+      equivalentToId=CASE WHEN excluded.globalRank IS NOT NULL THEN NULL ELSE levels.equivalentToId END,
+      manualPosition=CASE WHEN excluded.globalRank IS NOT NULL THEN NULL ELSE levels.manualPosition END,
+      video=excluded.video,ingameId=COALESCE(excluded.ingameId,levels.ingameId),
+      length=COALESCE(excluded.length,levels.length),gameVersion=CASE WHEN levels.gameVersion='' THEN excluded.gameVersion ELSE levels.gameVersion END`,
   );
   for (const l of permittedGlobalLevels(levels, [...existing.values()], cutoff))
     upsert.run(

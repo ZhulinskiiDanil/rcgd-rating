@@ -69,7 +69,7 @@ const schemas = {
     verificationDate: date.optional(),
     exitedAt: date.optional(),
     listExcluded: z.boolean().optional(),
-    manualPosition: z.number().int().min(1).max(150).nullable().optional(),
+    manualPosition: z.number().int().min(1).nullable().optional(),
     ingameId: optionalId.optional(),
     length: z.number().int().min(1).max(86400).nullable().optional(),
     gameVersion: z.string().trim().max(32).optional(),
@@ -222,6 +222,15 @@ export default defineEventHandler(async (event) => {
       }
       if (resource === "levels") {
         const level = schemas.levels.parse(value);
+        if (
+          level.manualPosition &&
+          level.manualPosition > 150 &&
+          level.manualPosition !== before?.manualPosition
+        )
+          throw createError({
+            statusCode: 400,
+            message: "Укажите начальное место от 1 до 150.",
+          });
         if (
           level.equivalentToId &&
           level.equivalentToId !== before?.equivalentToId

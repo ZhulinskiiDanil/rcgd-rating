@@ -41,7 +41,7 @@ const navigation = computed(() => [
   { to: "/districts", text: "Районы" },
   { to: "/changelog", text: "История" },
   { to: "/rules", text: "Правила" },
-  { to: "/forecast", text: "Прогноз" },
+  { to: "/forecast", text: "Будущий рейтинг" },
   { to: "/administration", text: "Администрация" },
   ...(!visibility.value?.newsHidden ? [{ to: "/news", text: "Новости" }] : []),
 ]);

@@ -7,6 +7,7 @@ import {
   districtRating,
   effectivePercent,
   playerRating,
+  hasRatedResult,
   rankEntries,
   listTier,
   completedLevels,
@@ -96,11 +97,9 @@ export function rankings(data: DataSet = dataset()): {
     };
   });
   const playerRanks = new Map(
-    rankEntries(
-      players.filter(
-        (p) => !p.hidden && p.top.some((result) => result.kind !== "empty"),
-      ),
-    ).map((p) => [p.id, p.rank]),
+    rankEntries(players.filter((p) => !p.hidden && hasRatedResult(p))).map(
+      (p) => [p.id, p.rank],
+    ),
   );
   return {
     players: players

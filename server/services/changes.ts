@@ -71,14 +71,15 @@ export function logChange(
   );
 }
 
-export function reconcileLevels() {
-  const levels = reconcileList(dataset());
+export function reconcileLevels(before?: DataSet) {
+  const levels = reconcileList(dataset(), undefined, before);
   const update = db().prepare(
-    "UPDATE levels SET localRank=?, status=?, enteredAt=?, exitedAt=?, lastMainRank=?, exitReason=? WHERE id=?",
+    "UPDATE levels SET localRank=?, manualPosition=?, status=?, enteredAt=?, exitedAt=?, lastMainRank=?, exitReason=? WHERE id=?",
   );
   for (const l of levels) {
     update.run(
       l.localRank,
+      l.manualPosition,
       l.status,
       l.enteredAt,
       l.exitedAt,
@@ -105,14 +106,17 @@ export function mutate<T>(
       const result = operation();
       clearBelowMikaVideos(db());
       refreshRegionalVictorFlags(db());
-      reconcileLevels();
+      reconcileLevels(before);
       const after = dataset(),
         current = rankings(after);
       const listChange = describeListChanges(before.levels, after.levels);
       let levelChangeId: number | null = null;
       const levelCauses = new Set<number>();
       if (listChange) {
-        const owners = new Map<number | null, number>();
+        const owners = new Map<number, number>();
+        const members = new Set(
+          listChange.events.flatMap((event) => event.members),
+        );
         for (const event of listChange.events) {
           const changeId = logChange(
             "level",
@@ -122,14 +126,13 @@ export function mutate<T>(
             {
               movements: listChange.movements.filter(
                 (m) =>
-                  m.levelId === event.entityId ||
-                  (!listChange.events.some((e) => e.entityId === m.levelId) &&
-                    event === listChange.events[0]),
+                  event.members.includes(m.levelId) ||
+                  (!members.has(m.levelId) && event === listChange.events[0]),
               ),
             },
             actorId,
           );
-          owners.set(event.entityId, changeId);
+          for (const id of event.members) owners.set(id, changeId);
           levelChangeId ??= changeId;
           levelCauses.add(changeId);
         }
