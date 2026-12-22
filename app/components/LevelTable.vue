@@ -540,61 +540,6 @@ a.level-row:hover {
     }
   }
 }
-:root[data-design="sails"] {
-  .tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 34px 26px;
-  }
-  .tiles .level-entry:nth-child(odd) {
-    rotate: -0.7deg;
-  }
-  .tiles .level-entry:nth-child(even) {
-    rotate: 1deg;
-    translate: 0 12px;
-  }
-  .tiles .level-entry {
-    transition:
-      rotate 0.45s var(--spring),
-      transform 0.42s var(--spring);
-  }
-  .tiles .level-entry:hover {
-    rotate: 0deg;
-    z-index: 2;
-    transform: translateY(-6px);
-  }
-  .tiles .rank {
-    top: calc(var(--card-pad) + 10px);
-    left: calc(var(--card-pad) + 9px);
-    transform: rotate(-7deg);
-    font-family: var(--heading);
-    padding: 8px 13px;
-    border-radius: 20px 22px 18px 24px;
-    background: var(--surface);
-    box-shadow: var(--lift);
-    font-size: 21px;
-    font-weight: 765;
-    &::before,
-    &::after {
-      display: none;
-    }
-    &.archive {
-      font-size: 14px;
-    }
-  }
-  .tiles .top-rank .rank {
-    background: #ffdf80;
-    color: #6b2619;
-  }
-  .tiles .level-info > strong {
-    font-size: clamp(21px, 1.8vw, 29px);
-  }
-  .list {
-    --cover: clamp(115px, 11vw, 168px);
-    --gap: 14px;
-    --side: 18px;
-    --rank: 54px;
-  }
-}
 @media (min-width: 1051px) {
   .catalog-levels.tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -640,8 +585,7 @@ a.level-row:hover {
 }
 @media (max-width: 880px) {
   .list,
-  .list.with-victors,
-  :root[data-design="sails"] .list {
+  .list.with-victors {
     .list-heading {
       display: none;
     }
@@ -662,14 +606,9 @@ a.level-row:hover {
   }
 }
 @media (max-width: 680px) {
-  .tiles,
-  :root[data-design="sails"] .tiles {
+  .tiles {
     grid-template-columns: 1fr;
     gap: 22px;
-  }
-  :root[data-design="sails"] .tiles .level-entry:nth-child(even) {
-    rotate: 0.7deg;
-    translate: none;
   }
   .tiles {
     .rank {
@@ -692,8 +631,7 @@ a.level-row:hover {
     }
   }
   .list,
-  .list.with-victors,
-  :root[data-design="sails"] .list {
+  .list.with-victors {
     .level-entry {
       flex-direction: column;
       align-items: stretch;

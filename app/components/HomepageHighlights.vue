@@ -5,46 +5,10 @@ const props = defineProps<{
   levels: Level[];
   victors: Record<number, RegionalFirstVictor[]>;
 }>();
-const { playful } = useDesign();
-const cards = computed(() => props.levels.slice(0, playful.value ? 6 : 3));
-const rail = ref<HTMLDivElement>();
-const start = ref(true);
-const end = ref(false);
-function measure() {
-  const el = rail.value;
-  if (!el) return;
-  start.value = el.scrollLeft <= 2;
-  end.value = el.scrollLeft + el.clientWidth >= el.scrollWidth - 3;
-}
-function step(n: number) {
-  const list = rail.value;
-  if (!list || list.children.length < 2) return;
-  const [a, b] = Array.from(list.children) as HTMLElement[];
-  list.scrollBy({
-    left: n * (b!.offsetLeft - a!.offsetLeft),
-    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-      ? "instant"
-      : "smooth",
-  });
-}
-let observer: ResizeObserver | undefined;
-onMounted(() => {
-  observer = new ResizeObserver(measure);
-  if (rail.value) observer.observe(rail.value);
-});
-watch(cards, async () => {
-  await nextTick();
-  rail.value?.scrollTo(0, 0);
-  measure();
-});
-onBeforeUnmount(() => observer?.disconnect());
+const cards = computed(() => props.levels.slice(0, 3));
 </script>
 <template>
-  <section
-    class="podium"
-    :class="{ fan: playful }"
-    aria-labelledby="podium-heading"
-  >
+  <section class="podium" aria-labelledby="podium-heading">
     <div class="paper">
       <header class="shelf">
         <h2 id="podium-heading">Сложнейшие уровни</h2>
@@ -52,32 +16,9 @@ onBeforeUnmount(() => observer?.disconnect());
           <NuxtLink to="/demonlist" class="text-link"
             >Весь лист <AppIcon name="diagonal" :size="17"
           /></NuxtLink>
-          <div class="paging" v-if="playful && cards.length > 1">
-            <button
-              class="puck"
-              :disabled="start"
-              @click="step(-1)"
-              aria-label="Предыдущий уровень"
-            >
-              <AppIcon name="back" :size="18" />
-            </button>
-            <button
-              class="puck"
-              :disabled="end"
-              @click="step(1)"
-              aria-label="Следующий уровень"
-            >
-              <AppIcon name="arrow" :size="18" />
-            </button>
-          </div>
         </div>
       </header>
-      <div
-        v-if="cards.length"
-        ref="rail"
-        class="covers"
-        @scroll.passive="measure"
-      >
+      <div v-if="cards.length" class="covers">
         <article class="jacket" v-for="(level, i) in cards" :key="level.id">
           <NuxtLink :to="'/levels/' + level.id" class="cover-link">
             <div class="frame">
@@ -131,7 +72,7 @@ onBeforeUnmount(() => observer?.disconnect());
   position: relative;
   isolation: isolate;
 }
-.podium:not(.fan) .paper {
+.podium .paper {
   filter: drop-shadow(0 1px 1px rgb(var(--umber) / 0.1))
     drop-shadow(0 5px 8px rgb(var(--umber) / 0.04))
     drop-shadow(0 24px 24px rgb(var(--umber) / 0.064));
@@ -340,80 +281,6 @@ h3 {
     transform: translateX(-50%);
   }
 }
-.paging {
-  display: flex;
-  gap: 8px;
-}
-.fan {
-  --pad: clamp(18px, 2vw, 29px);
-  .shelf {
-    align-items: center;
-    padding-top: 22px;
-  }
-  .shelf h2 {
-    background: transparent;
-    padding: 0;
-    transform: rotate(-1.5deg);
-    font-family: var(--display);
-    font-size: clamp(25px, 2.42vw, 37px);
-    letter-spacing: -0.04em;
-    font-weight: var(--display-weight);
-    &::after {
-      display: none;
-    }
-  }
-  .shelf-actions {
-    padding: 0;
-  }
-  .covers {
-    background: none;
-    display: flex;
-    align-items: stretch;
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-    gap: var(--pad);
-    margin-inline: calc(-1 * var(--pad));
-    padding: 40px var(--pad);
-    scroll-padding-inline: var(--pad);
-  }
-  .jacket {
-    flex: none;
-    width: calc((100% - 2 * var(--pad)) / 3);
-    scroll-snap-align: start;
-    padding: 11px 11px 18px;
-    border-radius: var(--radius);
-    background: var(--surface);
-    box-shadow: var(--shadow), var(--glint);
-    transform: rotate(-2.6deg);
-    transition: transform 0.5s var(--spring);
-    &:nth-child(3n + 2) {
-      transform: translateY(-13px) rotate(1.45deg);
-    }
-    &:nth-child(3n) {
-      transform: rotate(3deg);
-    }
-    &:hover,
-    &:focus-within {
-      transform: translateY(-12px) rotate(0) scale(1.022);
-    }
-  }
-  .description {
-    padding: 18px 10px 5px;
-  }
-  .rank {
-    border-radius: 24px;
-    transform: rotate(5deg);
-  }
-  .editor {
-    top: 20px;
-    right: 20px;
-  }
-  .branches {
-    margin-top: -24px;
-  }
-}
 @media (max-width: 970px) {
   .podium {
     --pad: 18px;
@@ -422,9 +289,6 @@ h3 {
   .pass {
     padding: 10px 14px;
     gap: 5px;
-  }
-  .fan .jacket {
-    width: calc((100% - var(--pad)) / 2.3);
   }
 }
 @media (max-width: 760px) {
@@ -452,8 +316,7 @@ h3 {
   .shelf-actions .text-link {
     font-size: 14px;
   }
-  .covers,
-  .fan .covers {
+  .covers {
     display: flex;
     align-items: stretch;
     overflow-x: auto;
@@ -500,35 +363,6 @@ h3 {
     svg {
       width: 13px;
       height: 13px;
-    }
-  }
-  .fan {
-    .covers {
-      padding-block: 32px 38px;
-    }
-    .jacket {
-      width: min(82%, 355px);
-      padding: 8px;
-      border-radius: 21px;
-    }
-    .shelf {
-      padding: 14px 6px 0;
-    }
-    .shelf h2 {
-      font-size: clamp(17px, 4.2vw, 25px);
-    }
-    .shelf-actions {
-      margin: 0;
-      align-self: center;
-    }
-    .paging {
-      display: none;
-    }
-    .branches {
-      margin-top: -21px;
-    }
-    .description {
-      padding: 15px 6px 8px;
     }
   }
 }

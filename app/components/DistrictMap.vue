@@ -705,21 +705,9 @@ dl {
     font-size: 11px;
   }
 }
-:root[data-design="sails"] .district-map:not(.static-map) {
-  .map-layout {
-    grid-template-columns: clamp(290px, 28vw, 360px) minmax(0, 1fr);
-  }
-  .map-sidebar {
-    order: -1;
-  }
-}
 @media (max-width: 980px) {
-  .map-layout,
-  :root[data-design="sails"] .district-map:not(.static-map) .map-layout {
+  .map-layout {
     grid-template-columns: 1fr;
-  }
-  :root[data-design="sails"] .district-map:not(.static-map) .map-sidebar {
-    order: initial;
   }
   .map-sidebar {
     display: grid;

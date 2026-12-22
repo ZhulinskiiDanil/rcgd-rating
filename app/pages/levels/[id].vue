@@ -13,7 +13,6 @@ import {
   firstLevelVictors,
   regionalFirstVictors,
 } from "#shared/utils/victors";
-const { playful } = useDesign();
 const id = Number(useRoute().params.id);
 const { data } = await useCatalog();
 const level = computed(() => data.value?.levels.find((l) => l.id === id));
@@ -119,11 +118,7 @@ useHead({ title: () => `${level.value?.name} · СПб Demonlist` });
 </script>
 
 <template>
-  <section
-    v-if="level && data"
-    class="level-page"
-    :class="{ reversed: playful }"
-  >
+  <section v-if="level && data" class="level-page">
     <header class="detail-toolbar">
       <nav class="breadcrumbs" aria-label="Навигация по уровню">
         <NuxtLink
@@ -750,40 +745,8 @@ h1 {
     }
   }
 }
-.reversed {
-  .level-hero {
-    grid-template-columns: 1fr 1.38fr;
-    grid-template-areas: "title poster" "results poster" "stats stats";
-  }
-  h1 {
-    font: var(--display-weight) clamp(31px, 3.54vw, 55px)/1.14 var(--display);
-    letter-spacing: -0.032em;
-    transform: rotate(-1.6deg);
-    margin: 16px 0;
-  }
-  .hero-artwork:not(:has(.playing)) {
-    rotate: 1.65deg;
-  }
-  .hero-artwork {
-    transition: rotate 0.54s var(--spring);
-  }
-  .hero-facts {
-    background: var(--surface);
-    box-shadow: var(--shadow), var(--glint);
-  }
-  .local-rank {
-    padding: 5px 16px 6px;
-    background: var(--accent-soft);
-    border-radius: 24px;
-    rotate: -4deg;
-  }
-  .threshold-panel {
-    rotate: 0.8deg;
-  }
-}
 @media (max-width: 1060px) {
-  .level-hero,
-  .reversed .level-hero {
+  .level-hero {
     column-gap: 30px;
   }
   .level-body {
@@ -801,8 +764,7 @@ h1 {
     grid-template-columns: minmax(0, 1fr);
     gap: 36px;
   }
-  .level-hero,
-  .reversed .level-hero {
+  .level-hero {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "title" "poster" "results" "stats";
     gap: 20px;
@@ -814,12 +776,6 @@ h1 {
   }
   .hero-facts {
     margin-top: 0;
-  }
-  .reversed .hero-artwork:not(:has(.playing)) {
-    rotate: 0.82deg;
-  }
-  .reversed .threshold-panel {
-    rotate: 0deg;
   }
 }
 @media (max-width: 660px) {
@@ -845,9 +801,6 @@ h1 {
   h1 {
     font-size: clamp(32px, 8.2vw, 46px);
     margin: 9px 0 6px;
-  }
-  .reversed h1 {
-    font-size: clamp(27px, 6.6vw, 41px);
   }
   .first-victor {
     padding: 12px 8px 5px;

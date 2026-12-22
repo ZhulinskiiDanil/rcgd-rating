@@ -155,25 +155,20 @@ export function createRiver(ctx: BaseAudioContext) {
   let bellAt = started + 2.55,
     bar = 0;
   const intervals = [0, 7, 9, 4, 2, 7, 12, 9, 2, 4] as const;
-  function arrange(festival: boolean, horizon = 10) {
-    const keys = festival
-      ? [7, 16, 19, 21, 14, 7, 9, 16, 24, 21, 19, 14]
-      : [7, 14, 16, 21, 4, 0, 9, 16, 19, 7, 2, 14];
+  function arrange(horizon = 10) {
+    const keys = [7, 14, 16, 21, 4, 0, 9, 16, 19, 7, 2, 14];
     while (noteAt < ctx.currentTime + horizon) {
       felt(
         keys[phrase % keys.length]!,
         noteAt,
         phrase % 4 === 0 ? 0.092 : 0.056,
       );
-      noteAt +=
-        ([1.13, 1.76, 3.8, 5.6][phrase % 4]! + Math.random() * 0.32) *
-        (festival ? 0.83 : 1);
+      noteAt += [1.13, 1.76, 3.8, 5.6][phrase % 4]! + Math.random() * 0.32;
       phrase++;
     }
     while (bellAt < ctx.currentTime + horizon) {
       const note = intervals[bar % intervals.length]!;
-      const degree = festival ? note + 5 : note;
-      const hz = 293.665 * 2 ** (degree / 12);
+      const hz = 293.665 * 2 ** (note / 12);
       chime(
         hz,
         bellAt,
@@ -181,7 +176,7 @@ export function createRiver(ctx: BaseAudioContext) {
         Math.sin(bar * 4.24) * 0.51,
       );
       if (bar % 4 === 0) chime(hz * 1.5, bellAt + 3.1, 0.029, 0.34);
-      bellAt += (festival ? 8.6 : 11.2) + Math.random() * 6.2;
+      bellAt += 11.2 + Math.random() * 6.2;
       bar++;
     }
   }

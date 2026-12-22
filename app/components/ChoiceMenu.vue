@@ -690,21 +690,6 @@ onBeforeUnmount(removeListeners);
 .tick {
   flex-shrink: 0;
 }
-:root[data-design="sails"] {
-  .choice-popup {
-    border-radius: 26px;
-  }
-  [role="option"],
-  .query {
-    border-radius: 19px;
-  }
-  [role="option"] :deep(.visual) {
-    transition: transform 0.32s var(--spring);
-  }
-  [role="option"].pointed :deep(.visual) {
-    transform: rotate(-5deg) scale(1.05);
-  }
-}
 @media (max-width: 640px) {
   .choice-trigger {
     font-size: 14px;

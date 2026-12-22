@@ -7,12 +7,6 @@ const neva = [
   [0.42, 0.78, 0.62, 0.85],
   [0.089, 0.48, 0.32, 0.64],
 ] as const;
-const sails = [
-  [0.15, 0.053, 0.074, 0.39],
-  [0.93, 0.155, 0.75, 0.22],
-  [0.068, 0.2, 0.26, 0.41],
-  [0.86, 0.34, 0.98, 0.17],
-] as const;
 const walks = [
   [0.38, 0.26, 0.56, 0.47],
   [0.21, 0.38, 0.35, 0.64],
@@ -39,13 +33,7 @@ export function breeze() {
       next = 0;
       paths = [];
     },
-    sample(
-      time: number,
-      aspect: number,
-      festival: boolean,
-      opening: boolean,
-      awake: boolean,
-    ) {
+    sample(time: number, aspect: number, opening: boolean, awake: boolean) {
       output.fill(0);
       if (!awake) {
         next = time + 1.25;
@@ -53,8 +41,7 @@ export function breeze() {
         return output;
       }
       if (time >= next) {
-        const points =
-          opening && aspect > 1 ? (festival ? sails : neva) : walks;
+        const points = opening && aspect > 1 ? neva : walks;
         const path =
           points[turn === 0 ? 0 : Math.floor(Math.random() * points.length)]!;
         const count =

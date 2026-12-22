@@ -650,28 +650,6 @@ dt {
     margin-top: 3px;
   }
 }
-:root[data-design="sails"] {
-  h1 {
-    font: var(--display-weight) clamp(36px, 3.8vw, 53px)/1.14 var(--display);
-    letter-spacing: -0.038em;
-    transform: rotate(-1.3deg);
-  }
-  .formula {
-    rotate: -0.6deg;
-  }
-  .rules-nav a[aria-current] {
-    rotate: -1.6deg;
-  }
-}
-@media (min-width: 1051px) {
-  :root[data-design="sails"] .rules-layout {
-    grid-template-columns: minmax(0, 1fr) 235px;
-  }
-  :root[data-design="sails"] .rules-nav {
-    grid-column: 2;
-    grid-row: 1;
-  }
-}
 @media (max-width: 980px) {
   .rules-layout {
     display: block;
@@ -697,8 +675,7 @@ dt {
   .page-heading {
     margin-bottom: 24px;
   }
-  h1,
-  :root[data-design="sails"] h1 {
+  h1 {
     font-size: clamp(30px, 7vw, 44px);
   }
   .rules-nav {

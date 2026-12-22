@@ -429,35 +429,6 @@
     padding-block: 22px;
   }
 }
-:root[data-design="sails"] .profile {
-  .profile-lead {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.46fr);
-    grid-template-areas: "poster name" "poster nums";
-  }
-  .highlighted-result {
-    rotate: -2.1deg;
-  }
-  h1 {
-    font: var(--display-weight) clamp(29px, 3.55vw, 52px)/1.17 var(--display);
-    letter-spacing: -0.036em;
-    rotate: -1.4deg;
-  }
-  .identity img {
-    border-radius: 50%;
-    rotate: 6deg;
-  }
-  .district-overview {
-    grid-template-columns: 1fr 1fr;
-  }
-  .district-overview > div:first-child {
-    order: 2;
-  }
-}
-@media (min-width: 1051px) {
-  :root[data-design="sails"] .profile .level-list.tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
 @media (max-width: 1020px) {
   .profile {
     .identity {
@@ -488,8 +459,7 @@
   }
 }
 @media (max-width: 830px) {
-  .profile,
-  :root[data-design="sails"] .profile {
+  .profile {
     .profile-lead {
       grid-template-areas: "name" "nums" "poster";
       grid-template-columns: minmax(0, 1fr);

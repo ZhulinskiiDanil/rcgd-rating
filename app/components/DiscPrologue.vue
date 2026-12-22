@@ -429,21 +429,7 @@ canvas {
 .inspect:hover {
   color: var(--accent);
 }
-:root[data-design="sails"] {
-  .record-hero h1 {
-    transform: rotate(-2.2deg);
-  }
-  @media (min-width: 761px) {
-    .wave-stage {
-      margin-top: calc(var(--type-size) * -0.07);
-    }
-  }
-  h1 span {
-    display: inline-block;
-  }
-}
-:root[data-theme="light"],
-:root[data-design="sails"] {
+:root[data-theme="light"] {
   h1 span {
     color: var(--accent);
   }
@@ -527,9 +513,6 @@ canvas {
     line-height: 0.91;
   }
   h1 span {
-    display: block;
-  }
-  :root[data-design="sails"] h1 span {
     display: block;
   }
   .liner {

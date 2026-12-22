@@ -32,7 +32,6 @@ export function startRelief(canvas: HTMLCanvasElement) {
     intro: at("uIntro"),
     gallery: at("uGallery"),
     scroll: at("uScroll"),
-    festival: at("uFestival"),
     dark: at("uDark"),
     time: at("uTime"),
     surge: at("uSurge"),
@@ -62,7 +61,6 @@ export function startRelief(canvas: HTMLCanvasElement) {
     "uPaper",
     "uMonument",
     "uMonumentHigh",
-    "uPaint",
   ].map((name, i) => {
     gl.activeTexture(gl.TEXTURE1 + i);
     gl.uniform1i(at(name), 1 + i);
@@ -96,7 +94,6 @@ export function startRelief(canvas: HTMLCanvasElement) {
     windTime = 0;
   let loaded = false,
     disposed = false,
-    sails = false,
     inIntro = false,
     dark = false,
     visit = false,
@@ -197,7 +194,6 @@ export function startRelief(canvas: HTMLCanvasElement) {
     const wind = air.sample(
       elapsed,
       width / height,
-      sails,
       inIntro && scroll < 0.1,
       atRest && !still,
     );
@@ -262,7 +258,6 @@ export function startRelief(canvas: HTMLCanvasElement) {
     position(now);
     ctx.uniform1f(toWall.scroll, scroll);
     ctx.uniform1f(toWall.time, elapsed);
-    ctx.uniform1f(toWall.festival, Number(sails));
     ctx.uniform1f(toWall.dark, Number(dark));
     ctx.uniform1f(toWall.gallery, Number(visit));
     ctx.uniform1f(toWall.still, Number(still));
@@ -282,7 +277,7 @@ export function startRelief(canvas: HTMLCanvasElement) {
   motion.addEventListener("change", wake);
   size();
   return {
-    use(images: HTMLImageElement[], festival: boolean) {
+    use(images: HTMLImageElement[]) {
       if (disposed || images.length < 5) return;
       // Bind a complete one-pixel sampler even off the front page.
       unmount();
@@ -315,7 +310,6 @@ export function startRelief(canvas: HTMLCanvasElement) {
         gl.generateMipmap(gl.TEXTURE_2D);
       });
       gl.activeTexture(gl.TEXTURE0);
-      sails = festival;
       loaded = true;
       air.reset();
       wake();

@@ -1,8 +1,5 @@
-<script setup lang="ts">
-const { playful } = useDesign();
-</script>
 <template>
-  <div class="opening" :class="{ pageant: playful }">
+  <div class="opening">
     <div class="layout wrap">
       <NuxtLink
         to="/engraving"
@@ -11,13 +8,9 @@ const { playful } = useDesign();
         aria-label="Смотреть Петербургскую гравюру"
       >
         <img
-          :src="playful ? '/scenes/brig.webp' : '/scenes/harbor.webp'"
+          src="/scenes/harbor.webp"
           fetchpriority="high"
-          :alt="
-            playful
-              ? 'Барельеф с бригом на волнах Невы'
-              : 'Барельеф с разводным мостом, Исаакиевским собором и шпилем Адмиралтейства'
-          "
+          alt="Барельеф с разводным мостом, Исаакиевским собором и шпилем Адмиралтейства"
         />
         <span class="reveal"
           >Петербургская гравюра <AppIcon name="diagonal" :size="16"
@@ -207,61 +200,7 @@ h1 {
     }
   }
 }
-.pageant {
-  --stage: clamp(548px, calc(82svh - var(--header)), 810px);
-  .layout {
-    justify-content: flex-end;
-  }
-  .greeting {
-    width: 51.5%;
-    max-width: none;
-    padding-bottom: 24px;
-  }
-  .monument {
-    aspect-ratio: 1;
-    width: min(45vw, calc(var(--stage) * 0.935), 710px);
-    right: auto;
-    left: -2%;
-    top: 47%;
-  }
-  .reveal {
-    left: 10%;
-    right: auto;
-  }
-  .monument img {
-    mask-image: none;
-  }
-  .monument::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    mask: url("/scenes/vermilion.svg") center/contain no-repeat;
-    mask-mode: luminance;
-    opacity: 0.56;
-    background: #af301e;
-    transition: opacity 0.55s;
-  }
-  .monument[data-lit]::after {
-    opacity: 0;
-  }
-  h1 {
-    font-size: clamp(54px, min(6.88vw, 11.6svh), 99px);
-    transform: rotate(-2.2deg);
-    width: fit-content;
-  }
-  h1 span + span {
-    width: fit-content;
-    margin: 0.015em 0 0 0.35em;
-    font: 735 1em/0.98 var(--display);
-    letter-spacing: -0.055em;
-  }
-  p,
-  .actions {
-    margin-left: clamp(12px, 4.2vw, 64px);
-  }
-}
-:root[data-theme="light"],
-:root[data-design="sails"] {
+:root[data-theme="light"] {
   h1 span + span {
     color: var(--accent);
   }
@@ -298,34 +237,18 @@ h1 {
   .monument {
     right: -6.5%;
   }
-  .pageant {
-    .monument {
-      width: 47vw;
-      top: 48%;
-    }
-    h1 {
-      font-size: 7.14vw;
-    }
-    p,
-    .actions {
-      margin-left: 16px;
-    }
-  }
 }
 @media (max-width: 740px) {
-  .opening,
-  .pageant {
+  .opening {
     --stage: clamp(540px, calc(85svh - var(--header)), 865px);
   }
-  .layout,
-  .pageant .layout {
+  .layout {
     flex-direction: column;
     justify-content: center;
     gap: clamp(4px, 1.25svh, 18px);
     padding-bottom: clamp(29px, 5svh, 70px);
   }
-  .monument,
-  .pageant .monument {
+  .monument {
     width: min(106vw, calc(49svh * 1.5), 688px);
     translate: 0;
     position: relative;
@@ -335,37 +258,24 @@ h1 {
   .monument {
     margin: -5px 0 0 1.5%;
   }
-  .pageant .monument {
-    width: min(85vw, 41svh, 455px);
-  }
-  .greeting,
-  .pageant .greeting {
+  .greeting {
     padding: 0;
     width: 100%;
     max-width: 100%;
     text-align: center;
   }
-  h1,
-  .pageant h1 {
+  h1 {
     margin: 0 auto;
     font-size: clamp(42px, min(13.45vw, 8.52svh), 82px);
     line-height: 0.96;
   }
-  .pageant h1 span + span {
-    margin-left: 0.16em;
-  }
-  .pageant h1 {
-    translate: -0.08em 0;
-  }
-  .greeting p,
-  .pageant .greeting p {
+  .greeting p {
     font-size: clamp(15px, 3.1vw, 18px);
     margin: clamp(16px, 2.5svh, 26px) auto 0;
     max-width: 22em;
     text-wrap: balance;
   }
-  .actions,
-  .pageant .actions {
+  .actions {
     justify-content: center;
     margin: clamp(21px, 3svh, 32px) auto 0;
     gap: clamp(15px, 4.1vw, 25px);
@@ -394,19 +304,14 @@ h1 {
     min-height: 46px;
     padding: 0 12px;
   }
-  .actions,
-  .pageant .actions {
+  .actions {
     gap: 13px;
   }
-  h1,
-  .pageant h1 {
+  h1 {
     font-size: 13.6vw;
   }
   .monument {
     width: min(101vw, 60svh);
-  }
-  .pageant .monument {
-    width: min(76vw, 38svh);
   }
 }
 </style>

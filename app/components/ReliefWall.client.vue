@@ -3,35 +3,28 @@ import { startRelief } from "~/lib/relief/wall";
 const props = defineProps<{ home: boolean; dark: boolean }>();
 const route = useRoute();
 const gallery = computed(() => route.path === "/engraving");
-const { design, playful } = useDesign();
 const canvas = ref<HTMLCanvasElement>();
 const flat = ref(false);
 const ready = ref(false);
-const src = computed(() => "/scenes/" + design.value + "-height.webp");
 let wall: ReturnType<typeof startRelief>;
 let current = 0;
 async function bitmap(file: string) {
   const map = new Image();
   map.decoding = "async";
-  map.src = "/scenes/" + file + (file === "vermilion" ? ".svg" : ".webp");
+  map.src = "/scenes/" + file + ".webp";
   await map.decode();
   return map;
 }
 async function load() {
   const stamp = ++current;
-  const study = playful.value ? "griffin" : gallery.value ? "ivory" : "petals";
-  const landscape = gallery.value && !playful.value ? "petals" : design.value;
-  const front = playful.value ? "brig" : "harbor";
-  const names = [landscape, study].flatMap((name) => [
-    name + "-low",
-    name + "-high",
-  ]);
+  const motifs = gallery.value ? ["petals", "ivory"] : ["neva", "petals"];
+  const names = motifs.flatMap((name) => [name + "-low", name + "-high"]);
   names.push("stone");
-  if (props.home) names.push(front + "-low", front + "-high", "vermilion");
+  if (props.home) names.push("harbor-low", "harbor-high");
   try {
     const plates = await Promise.all(names.map(bitmap));
     if (stamp !== current || !wall) return;
-    wall.use(plates, playful.value);
+    wall.use(plates);
     ready.value = true;
     flat.value = false;
   } catch {
@@ -57,7 +50,7 @@ function lost(event: Event) {
   flat.value = true;
 }
 watch(
-  [src, gallery, () => props.home],
+  [gallery, () => props.home],
   () => {
     if (wall) load();
   },
@@ -87,11 +80,7 @@ onBeforeUnmount(() => {
       @webglcontextlost="lost"
       @webglcontextrestored="start"
     />
-    <div
-      v-if="flat"
-      class="still"
-      :style="{ '--carving': 'url(' + src + ')' }"
-    />
+    <div v-if="flat" class="still" />
   </div>
 </template>
 <style scoped lang="scss">
@@ -123,7 +112,7 @@ canvas {
     content: "";
     position: absolute;
     inset: 0;
-    mask: var(--carving) left top/cover;
+    mask: url("/scenes/neva-height.webp") left top/cover;
     mask-mode: luminance;
     opacity: 0.11;
     background: #54351a;

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { levelVictors } from "#shared/utils/victors";
 const { data, error, refresh } = await useCatalog();
-const { playful } = useDesign();
 useSeoMeta({
   title: "Петербургская гравюра — СПб Демонлист",
   description:
@@ -27,10 +26,9 @@ const collection = computed(() => {
   const levels = catalog.levels.filter(
     (l) => l.status === "main" && !l.equivalentToId,
   );
-  const preferred = playful.value ? [3, 2, 4, 0, 1, 5] : [0, 1, 2, 3, 4, 5];
-  return preferred
-    .flatMap((index) => {
-      const level = levels.find((l) => l.name === order[index]);
+  return order
+    .flatMap((name, index) => {
+      const level = levels.find((l) => l.name === name);
       return level ? [{ level, index }] : [];
     })
     .concat(

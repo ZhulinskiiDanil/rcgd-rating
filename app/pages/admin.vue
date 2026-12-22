@@ -64,7 +64,6 @@ const tabs = computed(() => [
     : []),
   ...(can("sync:run") ? [{ key: "sync", label: "Синхронизация" }] : []),
 ]);
-const { playful } = useDesign();
 const route = useRoute();
 const adminIcons: Record<string, string> = {
   players: "users",
@@ -201,7 +200,7 @@ async function syncDates() {
 }
 </script>
 <template>
-  <section class="admin-page" :class="{ playful }">
+  <section class="admin-page">
     <header class="page-heading">
       <h1>Управление листом</h1>
       <NuxtLink to="/account/settings" class="admin-identity">
@@ -611,17 +610,6 @@ article p {
 }
 article + article {
   border-top: 1px solid var(--line);
-}
-.playful {
-  h1 {
-    font-family: var(--display);
-    font-weight: var(--display-weight);
-    font-size: clamp(28px, 3.8vw, 52px);
-    line-height: 1.16;
-  }
-  .admin-nav button.active {
-    transform: rotate(-1.3deg);
-  }
 }
 @media (min-width: 1450px) {
   :global(#main-content:has(.admin-page)) {

@@ -6,7 +6,6 @@ const { data: visibility, refresh: refreshVisibility } = await useFetch(
   "/api/visibility",
   { key: "visibility" },
 );
-const { design, preference, playful } = useDesign();
 const theme = useCookie<"light" | "dark">("spb-theme", {
   default: () => "light",
   sameSite: "lax",
@@ -20,9 +19,9 @@ const home = computed(() => route.path === "/");
 const soundLevel = useState("river-volume", () => 0.46);
 const soundPercent = computed(() => Math.round(soundLevel.value * 100) + "%");
 const listening = useState("river-enabled", () => false);
-const panel = ref<"menu" | "design" | null>(null);
+const panel = ref<"menu" | "appearance" | null>(null);
 const menuButton = ref<HTMLButtonElement>();
-const designButton = ref<HTMLButtonElement>();
+const appearanceButton = ref<HTMLButtonElement>();
 const finder = ref<{ open: () => void; close: () => void }>();
 const top = ref<HTMLElement>();
 const navigation = computed(() => [
@@ -52,34 +51,6 @@ function setTheme() {
     theme.value = dark.value ? "light" : "dark";
   });
 }
-function applyDesign(next: Design) {
-  preference.value = next;
-  if (design.value === next) return;
-  changeView(() => {
-    design.value = next;
-  });
-}
-function choose(next: Design) {
-  closePanel();
-  // Do not navigate or discard open forms when switching art direction.
-  if (route.query.design !== undefined) {
-    navigateTo(
-      {
-        path: route.path,
-        query: { ...route.query, design: next },
-        hash: route.hash,
-      },
-      { replace: true },
-    );
-  } else applyDesign(next);
-}
-watch(
-  () => route.query.design,
-  (name) => {
-    if (isDesign(name)) applyDesign(name);
-  },
-  { immediate: true },
-);
 watch(
   () => route.path,
   () => {
@@ -90,7 +61,7 @@ watch(
 );
 function closePanel() {
   if (panel.value)
-    (panel.value === "menu" ? menuButton : designButton).value?.focus({
+    (panel.value === "menu" ? menuButton : appearanceButton).value?.focus({
       preventScroll: true,
     });
   panel.value = null;
@@ -126,12 +97,11 @@ onBeforeUnmount(() => {
 useHead(() => ({
   htmlAttrs: {
     "data-theme": dark.value ? "dark" : "light",
-    "data-design": design.value,
   },
   meta: [
     {
       name: "theme-color",
-      content: dark.value ? (playful.value ? "#171818" : "#1c1b19") : "#fff1d2",
+      content: dark.value ? "#1c1b19" : "#fff1d2",
     },
   ],
 }));
@@ -141,7 +111,6 @@ useHead(() => ({
     class="app"
     :class="{
       homepage: home,
-      festival: playful,
       exhibition: gallery,
       pressings: discs,
     }"
@@ -216,45 +185,23 @@ useHead(() => ({
       </nav>
       <div class="header-actions">
         <button
-          ref="designButton"
+          ref="appearanceButton"
           class="appearance puck glass"
           title="Оформление"
           aria-label="Оформление"
           aria-controls="appearance-panel"
-          :aria-expanded="panel === 'design'"
-          @click="togglePanel('design')"
+          :aria-expanded="panel === 'appearance'"
+          @click="togglePanel('appearance')"
         >
           <AppIcon name="palette" :size="21" />
         </button>
         <Transition name="drop">
           <section
-            v-show="panel === 'design'"
+            v-show="panel === 'appearance'"
             id="appearance-panel"
             class="pocket look-pocket"
             aria-label="Оформление сайта"
           >
-            <div class="looks">
-              <button
-                v-for="item in designs"
-                :key="item.id"
-                class="bare"
-                :aria-pressed="design === item.id"
-                @click="choose(item.id)"
-              >
-                <span :class="item.id"
-                  ><img
-                    :src="
-                      item.id === 'neva'
-                        ? '/scenes/harbor.webp'
-                        : '/scenes/brig.webp'
-                    "
-                    alt=""
-                    loading="lazy"
-                /></span>
-                {{ item.title }}
-                <AppIcon v-if="design === item.id" name="check" :size="15" />
-              </button>
-            </div>
             <label v-if="listening" class="volume"
               >Громкость
               <RangeSlider
@@ -346,20 +293,6 @@ useHead(() => ({
             >Coreboard <AppIcon name="diagonal" :size="15"
           /></a>
         </div>
-        <div
-          class="foot-choice segmented"
-          role="group"
-          aria-label="Оформление сайта"
-        >
-          <button
-            v-for="item in designs"
-            :key="item.id"
-            :aria-pressed="design === item.id"
-            @click="choose(item.id)"
-          >
-            <AppIcon :name="item.icon" :size="17" />{{ item.title }}
-          </button>
-        </div>
       </div>
     </footer>
   </div>
@@ -389,11 +322,6 @@ useHead(() => ({
     background:
       radial-gradient(ellipse at 77% 28%, #41413f, transparent 55%),
       linear-gradient(to bottom, #272724, var(--bg));
-  }
-  .festival .dawn {
-    background:
-      radial-gradient(ellipse at 27% 26%, #40403e, transparent 53%),
-      linear-gradient(144deg, #1b1b1b, #202121);
   }
 }
 .masthead {
@@ -596,44 +524,10 @@ useHead(() => ({
   width: min(310px, calc(100vw - var(--gutter) * 2));
   padding: 14px;
 }
-.looks {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  button {
-    display: block;
-    text-align: left;
-    font-size: 14px;
-    border-radius: 14px;
-  }
-  span {
-    display: grid;
-    place-items: center;
-    overflow: hidden;
-    height: 92px;
-    border-radius: 14px;
-    background: linear-gradient(135deg, #f3f2e8, #dbd5c8);
-    margin-bottom: 7px;
-  }
-  .sails {
-    background: linear-gradient(130deg, #fff5e3, #dfbe9e);
-  }
-  img {
-    width: 100%;
-    height: 90px;
-    object-fit: contain;
-    transition: transform 0.4s var(--spring);
-  }
-  button:hover img {
-    transform: translateY(-2px) rotate(4deg) scale(1.05);
-  }
-  [aria-pressed="true"] {
-    color: var(--accent);
-    span {
-      outline: 2px solid currentColor;
-      outline-offset: 1px;
-    }
-  }
+.look-pocket > :first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 .theme-toggle {
   width: 100%;
@@ -716,10 +610,6 @@ useHead(() => ({
     color: var(--accent);
   }
 }
-.foot-choice {
-  white-space: nowrap;
-  align-self: center;
-}
 @media (max-width: 1050px) {
   .nav-link {
     font-size: 14px;
@@ -765,9 +655,6 @@ useHead(() => ({
     position: relative;
     border-radius: 18px;
     padding: 3px;
-  }
-  .festival .navigation {
-    border-radius: 30px;
   }
   .desktop,
   .nav-link:not(button) {

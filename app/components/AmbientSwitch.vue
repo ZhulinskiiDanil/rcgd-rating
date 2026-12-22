@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { createRiver } from "~/lib/river";
 
-const { playful } = useDesign();
 const enabled = useState("river-enabled", () => false);
 const volume = useState("river-volume", () => 0.46);
 const error = ref(false);
@@ -26,9 +25,9 @@ async function play() {
     await ctx.resume();
     if (!enabled.value || !ctx) return;
     sound ||= createRiver(ctx);
-    sound.arrange(playful.value);
+    sound.arrange();
     sound.volume(volume.value, 1.15);
-    sequence = setInterval(() => sound?.arrange(playful.value), 4500);
+    sequence = setInterval(() => sound?.arrange(), 4500);
   } catch {
     enabled.value = false;
     error.value = true;

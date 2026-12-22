@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { RankedPlayer } from "#shared/types/domain";
 const props = defineProps<{ players?: RankedPlayer[] }>();
-const { playful } = useDesign();
 const leaders = computed(
   () =>
     props.players
@@ -53,7 +52,7 @@ const leaders = computed(
       </template>
     </div>
     <div class="quay" v-else aria-hidden="true">
-      <img alt="" :src="playful ? '/scenes/east.webp' : '/scenes/neva.webp'" />
+      <img alt="" src="/scenes/neva.webp" />
     </div>
   </header>
 </template>
@@ -211,18 +210,6 @@ h1 {
     color: #6b3910;
   }
 }
-:root[data-design="sails"] {
-  h1 {
-    font: var(--display-weight) clamp(38px, 4.58vw, 65px)/1.16 var(--display);
-    letter-spacing: -0.035em;
-    transform: rotate(-1.5deg);
-  }
-  .quay {
-    width: min(31%, 365px);
-    right: 2%;
-    rotate: -5deg;
-  }
-}
 @keyframes rock {
   0%,
   100% {
@@ -261,18 +248,13 @@ h1 {
     max-width: 77%;
   }
   .rounds,
-  .quay,
-  :root[data-design="sails"] .quay {
+  .quay {
     width: 20%;
     top: -10px;
     right: 1%;
   }
   .quay {
     width: 17%;
-  }
-  :root[data-design="sails"] h1 {
-    font-size: clamp(26px, 5.33vw, 38px);
-    max-width: 74%;
   }
   .ranking-head:has(.podium) .head-title {
     width: 67%;
@@ -302,8 +284,7 @@ h1 {
     max-width: 100%;
   }
   .rounds,
-  .quay,
-  :root[data-design="sails"] .quay {
+  .quay {
     width: 28%;
     top: 0;
   }
@@ -311,15 +292,11 @@ h1 {
     width: 24%;
     top: -5px;
   }
-  h1,
-  :root[data-design="sails"] h1 {
+  h1 {
     max-width: 64%;
   }
   h1 {
     font-size: 36px;
-  }
-  :root[data-design="sails"] h1 {
-    font-size: 30px;
   }
 }
 @media (max-width: 520px) {

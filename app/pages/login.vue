@@ -42,7 +42,6 @@ async function submit() {
     busy.value = false;
   }
 }
-const { playful } = useDesign();
 const typing = ref(false);
 function switchMode() {
   register.value = !register.value;
@@ -51,23 +50,15 @@ function switchMode() {
 }
 </script>
 <template>
-  <section class="login-layout" :class="{ playful, typing, register }">
+  <section class="login-layout" :class="{ typing, register }">
     <div class="backdrop" aria-hidden="true">
       <div class="sun" />
-      <img
-        class="coast"
-        :src="playful ? '/scenes/east.webp' : '/scenes/west.webp'"
-        alt=""
-      />
+      <img class="coast" src="/scenes/west.webp" alt="" />
       <img class="cloud" src="/scenes/cloud.webp" alt="" />
-      <img v-if="playful" class="ship" src="/scenes/sails.webp" alt="" />
     </div>
     <div class="login-card panel">
       <div class="lookout" aria-hidden="true">
-        <img
-          :src="playful ? '/scenes/sugar.webp' : '/scenes/cube.webp'"
-          alt=""
-        />
+        <img src="/scenes/cube.webp" alt="" />
         <img src="/scenes/star.webp" alt="" />
       </div>
       <h1>{{ register ? "Создать аккаунт" : "Войти в профиль" }}</h1>
@@ -323,58 +314,21 @@ summary {
   left: 59%;
   animation: air 5s ease-in-out infinite alternate;
 }
-.playful {
-  grid-template-columns: var(--form) 1fr;
-  .login-card,
-  .step-back {
-    grid-column: 1;
-  }
-  h1 {
-    font-family: var(--display);
-    font-weight: var(--display-weight);
-    font-size: clamp(23px, 2.4vw, 32px);
-    line-height: 1.23;
-  }
-  .backdrop {
-    inset: 0 0 0 var(--form);
-  }
-  .coast {
-    width: 106%;
-    bottom: 20%;
-    right: -16%;
-    rotate: -5deg;
-  }
-  .ship {
-    width: 61%;
-    bottom: 4%;
-    left: -6%;
-    filter: drop-shadow(0 20px 20px rgb(var(--umber) / 0.14));
-    animation: air 3s ease-in-out infinite alternate;
-  }
-  .cloud {
-    left: 10%;
-  }
-}
 @media (max-width: 1030px) {
   .login-layout {
     --form: 415px;
   }
-  .coast,
-  .playful .coast {
+  .coast {
     top: 48%;
     bottom: auto;
     transform: translateY(-50%);
-  }
-  .playful .ship {
-    bottom: 15%;
   }
   .cloud {
     top: 15%;
   }
 }
 @media (max-width: 830px) {
-  .login-layout,
-  .login-layout.playful {
+  .login-layout {
     grid-template-columns: minmax(0, 460px);
     justify-content: center;
     min-height: 0;
@@ -414,9 +368,6 @@ summary {
   h1 {
     margin-bottom: 22px;
     font-size: clamp(25px, 7.3vw, 31px);
-  }
-  .playful h1 {
-    font-size: clamp(20px, 5.75vw, 24px);
   }
   form {
     gap: 14px;

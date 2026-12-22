@@ -3,10 +3,9 @@ const { data, error, refresh } = await useFetch("/api/news");
 if (error.value?.statusCode === 404)
   throw createError({ statusCode: 404, statusMessage: "Not Found" });
 useHead({ title: "Новости · СПб Demonlist" });
-const { playful } = useDesign();
 </script>
 <template>
-  <section class="news" :class="{ playful }">
+  <section class="news">
     <header class="page-heading">
       <h1>Новости</h1>
       <EntityEditButton resource="news" label="Добавить новость" />
@@ -32,11 +31,7 @@ const { playful } = useDesign();
           :entity-id="item.id"
           label="Изменить новость"
         />
-        <img
-          v-if="i === 0"
-          :src="playful ? '/scenes/sails.webp' : '/scenes/cube.webp'"
-          alt=""
-        />
+        <img v-if="i === 0" src="/scenes/cube.webp" alt="" />
       </article>
     </div>
     <NuxtLink class="text-link" to="/changelog"
@@ -106,21 +101,6 @@ p {
     translate: 0 -6px;
   }
 }
-.playful {
-  h1 {
-    font-family: var(--display);
-    font-weight: var(--display-weight);
-    line-height: 1.2;
-    transform: rotate(-3deg);
-  }
-  .news-item:first-child {
-    background: linear-gradient(115deg, var(--surface) 30%, var(--accent-soft));
-  }
-  .news-item:first-child img {
-    right: 0;
-    width: 26%;
-  }
-}
 @media (max-width: 620px) {
   .news-item {
     grid-template-columns: minmax(0, 1fr);
@@ -136,9 +116,6 @@ p {
     top: 0;
     transform: translateY(-22%);
     width: 29%;
-  }
-  .playful .news-item:first-child img {
-    width: 33%;
   }
   time {
     font-size: 13px;

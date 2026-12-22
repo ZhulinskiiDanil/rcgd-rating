@@ -123,13 +123,12 @@ async function logout() {
     busy.value = false;
   }
 }
-const { playful } = useDesign();
 </script>
 <template>
   <section
     v-if="user"
     class="settings"
-    :class="{ playful, reset: user.passwordResetRequired }"
+    :class="{ reset: user.passwordResetRequired }"
   >
     <div class="page-heading">
       <h1>Настройки профиля</h1>
@@ -408,26 +407,6 @@ form button {
 .password-settings a {
   color: var(--accent);
 }
-.playful {
-  h1 {
-    font-family: var(--display);
-    font-weight: var(--display-weight);
-    font-size: clamp(27px, 3.8vw, 52px);
-    line-height: 1.2;
-  }
-  .avatar {
-    transform: rotate(-5deg);
-    border: 4px solid var(--surface);
-  }
-  .profile-settings {
-    background: linear-gradient(
-      167deg,
-      color-mix(in srgb, var(--accent-soft) 64%, var(--surface)),
-      var(--surface) 52%
-    );
-    margin-top: 24px;
-  }
-}
 .reset {
   max-width: 580px;
   .columns {
@@ -456,9 +435,6 @@ form button {
   }
   .columns {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .playful .profile-settings {
-    margin-top: 0;
   }
   .settings-actions {
     margin-top: 14px;

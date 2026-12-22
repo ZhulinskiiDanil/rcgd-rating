@@ -215,34 +215,6 @@
     margin-top: 14px;
   }
 }
-:root[data-design="sails"] .standings {
-  .rank {
-    border-radius: 13px;
-  }
-  .rank-1,
-  .rank-3 {
-    rotate: -7deg;
-  }
-  .rank-2 {
-    rotate: 6deg;
-  }
-  .player-link img {
-    border-radius: 16px;
-    rotate: -3deg;
-  }
-  .player-link:hover img {
-    rotate: 3deg;
-  }
-  .residents tr.podium:first-child td {
-    background: color-mix(in srgb, #ffad44 11%, transparent);
-  }
-  .residents tr.podium:first-child td:first-child {
-    border-radius: 19px 0 0 19px;
-  }
-  .residents tr.podium:first-child td:last-child {
-    border-radius: 0 19px 19px 0;
-  }
-}
 @media (max-width: 1070px) {
   .standings {
     .players-tools {
@@ -492,9 +464,6 @@
         margin: 8px 0 0;
       }
     }
-  }
-  :root[data-design="sails"] .standings .residents tr.podium:first-child td {
-    background: none;
   }
 }
 @media (max-width: 430px) {

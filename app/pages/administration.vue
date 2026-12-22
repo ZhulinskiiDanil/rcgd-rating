@@ -4,10 +4,9 @@ const profileLink = resolveComponent("NuxtLink");
 const contactLink = (contact: string) =>
   /^https?:\/\/\S+$/i.test(contact.trim()) ? contact.trim() : undefined;
 useHead({ title: "Администрация · СПб Demonlist" });
-const { playful } = useDesign();
 </script>
 <template>
-  <section class="directory" :class="{ playful }">
+  <section class="directory">
     <header class="page-heading"><h1>Администрация</h1></header>
     <p v-if="error" class="error">
       Не удалось загрузить список. <button @click="refresh()">Повторить</button>
@@ -133,52 +132,6 @@ a:hover .staff-avatar {
   vertical-align: middle;
   margin-left: 4px;
 }
-.playful {
-  h1 {
-    font-family: var(--display);
-    font-weight: var(--display-weight);
-    font-size: clamp(26px, 4.7vw, 65px);
-    line-height: 1.2;
-    margin-bottom: 8px;
-    transform: rotate(-1.5deg);
-  }
-  .staff {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    gap: 24px;
-    box-shadow: none;
-    background: none;
-    padding: 0;
-  }
-  .member {
-    padding: clamp(20px, 3vw, 32px);
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 12px;
-    background: var(--surface);
-    border: 0;
-    box-shadow: var(--shadow), var(--glint);
-    border-radius: var(--radius);
-  }
-  .member:nth-child(even) {
-    transform: translateY(15px);
-  }
-  .member-profile {
-    max-width: 100%;
-  }
-  .member-contact {
-    max-width: 100%;
-    margin-left: 76px;
-  }
-  .chief {
-    background: linear-gradient(110deg, var(--surface) 52%, var(--accent-soft));
-  }
-  .staff-avatar {
-    border-radius: 20px;
-    transform: rotate(-5deg);
-  }
-}
 @media (max-width: 750px) {
   .member {
     flex-direction: column;
@@ -194,8 +147,7 @@ a:hover .staff-avatar {
     width: 46px;
     height: 46px;
   }
-  .member-contact,
-  .playful .member-contact {
+  .member-contact {
     max-width: 100%;
     margin-left: 58px;
     font-size: 14px;
@@ -203,20 +155,10 @@ a:hover .staff-avatar {
   .role-label {
     font-size: 14px;
   }
-  .playful .staff {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-  .playful .member:nth-child(even) {
-    transform: none;
-  }
 }
 @media (max-width: 420px) {
   h1 {
     font-size: 8.6vw;
-  }
-  .playful h1 {
-    font-size: 7.65vw;
   }
 }
 </style>

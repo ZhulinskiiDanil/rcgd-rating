@@ -413,12 +413,6 @@ h1 {
   min-height: 50px;
   padding-inline: 24px;
 }
-:root[data-design="sails"] h1 {
-  font-family: var(--display);
-  line-height: 1.14;
-  letter-spacing: var(--display-tracking);
-  transform: rotate(-2.2deg);
-}
 @media (min-width: 1051px) {
   .list-page {
     display: grid;
@@ -490,11 +484,6 @@ h1 {
     }
   }
 }
-@media (min-width: 741px) and (max-width: 1050px) {
-  :root[data-design="sails"] h1 {
-    font-size: clamp(36px, 4.35vw, 70px);
-  }
-}
 @media (max-width: 970px) {
   .toolbelt {
     align-items: stretch;
@@ -529,9 +518,6 @@ h1 {
     font-size: 15px;
     margin-top: 13px;
     max-width: 84%;
-  }
-  :root[data-design="sails"] h1 {
-    font-size: clamp(27px, 6.6vw, 42px);
   }
   .list-tabs {
     display: grid;
@@ -595,9 +581,6 @@ h1 {
   }
 }
 @media (max-width: 355px) {
-  :root[data-design="sails"] h1 {
-    font-size: 24px;
-  }
   .search-field svg {
     display: none;
   }

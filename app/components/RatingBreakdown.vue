@@ -244,21 +244,6 @@ a.subject:hover {
   margin: 13px 0 0;
   gap: 6px;
 }
-:root[data-design="sails"] {
-  .level-artwork,
-  .missing {
-    rotate: -2deg;
-  }
-  .position {
-    color: var(--accent);
-  }
-  .vacant .position {
-    color: inherit;
-  }
-  .slot {
-    font-weight: 690;
-  }
-}
 @media (min-width: 1350px) {
   ol:not(:has(.victor-list)) {
     grid-template-columns: repeat(3, minmax(0, 1fr));

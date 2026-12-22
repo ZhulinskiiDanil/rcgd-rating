@@ -8,8 +8,6 @@ uniform highp sampler2D uPaper;
 uniform vec2 uView;
 uniform highp sampler2D uMonument;
 uniform highp sampler2D uMonumentHigh;
-uniform highp sampler2D uPaint;
-uniform float uFestival;
 in vec2 facade;
 in vec2 city;
 uniform float uScroll;
@@ -50,20 +48,14 @@ void main() {
   float fine=illuminate(study,last,t)-flatValue;
   float lit=dot(vec2(value,fine),mixLight.xy)*mixLight.w;
   float height=dot(vec2(lo.r,study.r),mixLight.xy)*t;
-  float pigmentMask=0.;
-  float objectLight=0.;
   if(facade.x>0.){
     vec3 walls=texture(uMonument,city).rgb;
     vec3 raised=texture(uMonumentHigh,city).rgb;
-    objectLight=illuminate(walls,raised,facade.y)-flatValue;
+    float objectLight=illuminate(walls,raised,facade.y)-flatValue;
     // Near-flat areas on the calibrated wall carry no pigment or alpha.
     float natural=sign(objectLight)*max(.0,abs(objectLight)-.006);
-    lit+=natural*facade.x*mix(1.48,1.17,uFestival);
+    lit+=natural*facade.x*1.48;
     height+=walls.x*facade.x*facade.y;
-    if(uFestival>.5) {
-      float glaze=texture(uPaint,city).r*smoothstep(.235,.52,walls.r);
-      pigmentMask=glaze*facade.x*smoothstep(.11,.79,facade.y);
-    }
   }
   vec2 slope=vec2(dFdx(height),dFdy(height))*uView.y*.075;
   vec3 n=normalize(vec3(-slope,1.));
@@ -85,15 +77,5 @@ void main() {
   float opacity=min(.94,shadow+spec+sheen);
   vec3 pigment=light>0.?white:shade;
   vec3 dyed=mix(pigment,tint,sheen/max(opacity,.00001));
-  if(pigmentMask>.001) {
-    // Mineral red suspended in the plaster, with the same cast shadows.
-    vec3 vermilion=mix(vec3(.686,.17,.088),vec3(.69,.215,.132),uDark);
-    vermilion+=vec3(1.35,.90,.59)*(objectLight+fiber)*1.32;
-    vermilion+=vec3(.095,.03,.021)*(height-.4)+.065*gesture.z;
-    float a=.83*pigmentMask;
-    float total=opacity*(1.-a)+a;
-    dyed=mix(dyed,vermilion,a/max(.0001,total));
-    opacity=total;
-  }
   color=vec4(dyed,opacity);
 }

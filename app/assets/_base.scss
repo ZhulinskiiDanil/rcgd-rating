@@ -93,17 +93,6 @@
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
-:root[data-design="sails"] {
-  --heading: var(--ui);
-  --display: var(--heading);
-  --display-weight: 730;
-  --display-tracking: -0.027em;
-  --tracking: -0.05em;
-  --weight: 770;
-  --control: 30px;
-  --radius-sm: 20px;
-  --radius: 34px;
-}
 :root[data-theme="dark"] {
   --bg: #1c1b19;
   --surface: #272624;
@@ -130,25 +119,6 @@
   --water: #7fddce;
   --umber: 9 8 7;
   color-scheme: dark;
-  &[data-design="sails"] {
-    --bg: #171818;
-    --line: rgba(239, 237, 230, 0.12);
-    --light: rgba(255, 255, 255, 0.115);
-    --danger-soft: #4d231e;
-    --danger: #ff9a86;
-    --umber: 0 0 0;
-    --surface: #242525;
-    --surface-raised: #313232;
-    --text: #f7f5ef;
-    --muted: #bcbab6;
-    --accent: #ff967c;
-    --signal: #fb623e;
-    --accent-soft: #4a2d23;
-    --ink: #f4f3ec;
-    --on-ink: #1f2020;
-    --sky: #4f4a44;
-    --glass: rgba(38, 39, 39, 0.84);
-  }
 }
 *,
 *::before,
@@ -250,8 +220,7 @@ main:focus {
       transparent 75%
     );
 }
-:root[data-theme="light"] .site-haze,
-:root[data-design="sails"] .site-haze {
+:root[data-theme="light"] .site-haze {
   background:
     radial-gradient(ellipse at 18% -16%, var(--sky), transparent 64%),
     linear-gradient(
@@ -380,9 +349,6 @@ main:focus {
     --header: 78px;
     --unit: 56px;
     --radius: 21px;
-  }
-  :root[data-design="sails"] {
-    --radius: 25px;
   }
   :where(#main-content) {
     padding-top: 25px;

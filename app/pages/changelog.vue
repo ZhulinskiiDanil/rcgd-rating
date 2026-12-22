@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { hasLevelPage } from "#shared/utils/rating";
 import type { Permission } from "#shared/types/domain";
-const { playful } = useDesign();
 const { data: catalog } = await useCatalog();
 const { showAdminControls } = useAdminView();
 const { data: account } = useNuxtData<{
@@ -130,7 +129,7 @@ const players = computed(
 useHead({ title: "История изменений · СПб Demonlist" });
 </script>
 <template>
-  <section class="changelog-page" :class="{ playful }">
+  <section class="changelog-page">
     <header class="page-heading">
       <div>
         <h1>История изменений</h1>
@@ -487,40 +486,8 @@ ol {
 .history-pagination button:first-child svg {
   transform: rotate(180deg);
 }
-.playful {
-  h1 {
-    font-family: var(--display);
-    font-size: clamp(31px, 4.35vw, 62px);
-    font-weight: var(--display-weight);
-    line-height: 1.2;
-  }
-  h2 {
-    color: var(--accent);
-    transform: rotate(-3deg);
-  }
-  ol {
-    padding: 6px clamp(16px, 2.4vw, 34px);
-    background: var(--surface);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow), var(--glint);
-  }
-  .event:before,
-  .event:after {
-    display: none;
-  }
-  .event-figure {
-    transform: rotate(-4deg);
-    transition: transform 0.35s var(--spring);
-  }
-  .event:nth-child(even) .event-figure {
-    transform: rotate(4deg);
-  }
-  .event:has(a:hover) .event-figure {
-    transform: rotate(0) scale(1.09);
-  }
-}
 @media (min-width: 861px) {
-  .changelog-page:not(.playful) .day-group {
+  .changelog-page .day-group {
     gap: 52px;
   }
 }
@@ -537,12 +504,8 @@ ol {
     position: static;
     padding: 0;
   }
-  .changelog-page:not(.playful) ol {
+  .changelog-page ol {
     margin-left: 32px;
-  }
-  .playful h2 {
-    transform-origin: left center;
-    transform: rotate(-1deg);
   }
 }
 @media (max-width: 660px) {
@@ -558,7 +521,7 @@ ol {
     flex: 1;
     font-size: 14px;
   }
-  .changelog-page:not(.playful) ol {
+  .changelog-page ol {
     margin-left: 15px;
   }
   .event {

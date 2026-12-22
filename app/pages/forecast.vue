@@ -141,13 +141,6 @@ useHead({ title: "Будущий рейтинг · СПб Demonlist" });
     rotate: 4deg;
   }
 }
-:root[data-design="sails"] {
-  h1 {
-    font: var(--display-weight) clamp(30px, 4.52vw, 62px)/1.1 var(--display);
-    letter-spacing: -0.037em;
-    transform: rotate(-1.5deg);
-  }
-}
 @keyframes drift {
   50% {
     transform: translateY(-7%) rotate(9deg);

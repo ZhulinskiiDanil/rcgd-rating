@@ -450,23 +450,6 @@ function note(plan: Plan) {
     color: var(--muted);
   }
 }
-:root[data-design="sails"] {
-  .forecast-result {
-    rotate: 1.3deg;
-    background: linear-gradient(133deg, var(--accent-soft), var(--surface) 92%);
-  }
-  .add-more {
-    padding-inline: 22px;
-  }
-}
-@media (min-width: 1000px) {
-  :root[data-design="sails"] .simulator {
-    grid-template-columns: 1fr 1.55fr;
-  }
-  :root[data-design="sails"] .forecast-result {
-    order: -1;
-  }
-}
 @media (max-width: 940px) {
   .simulator {
     grid-template-columns: minmax(0, 1fr);
@@ -474,9 +457,6 @@ function note(plan: Plan) {
   .forecast-result {
     position: relative;
     top: auto;
-  }
-  :root[data-design="sails"] .forecast-result {
-    rotate: 0deg;
   }
 }
 @media (max-width: 640px) {

@@ -14,7 +14,6 @@ out vec2 facade;
 uniform float uScroll;
 uniform float uGallery;
 uniform float uIntro;
-uniform float uFestival;
 uniform float uStatic;
 uniform float uSurge;
 out vec2 panel;
@@ -38,21 +37,21 @@ void main() {
   // ornaments even when the viewport is tall; hide joins in a flat margin.
   float y=q.y+uScroll;
   float width=max(1.63,aspect);
-  float row=y*1.7778/width+uGallery*(1.12-.06*uFestival);
+  float row=y*1.7778/width+uGallery*1.12;
   float tile=floor((row+.05)*.5);
   float flip=mod(tile,2.);
   float x=.5+(q.x-.5)*aspect/width;
-  x-=max(.0,1.-aspect/width)*mix(.28,.22,uFestival);
+  x-=max(.0,1.-aspect/width)*.28;
   float ay=mod(row+.05,2.)-.05;
   panel=vec2(mix(x,1.-x,flip),ay);
   float bx=(q.x-.5)*min(1.69,aspect)*.93+.47;
-  bx+=.12*sin(tile*7.7)-.05*uFestival;
+  bx+=.12*sin(tile*7.7);
   detail=vec2(1.-abs(mod(bx,2.)-1.),(ay-.92)*.88);
   float b=feather(detail,.085);
   float a=feather(panel,.051)*(1.-b);
   // In the gallery set the peony just above the first print. Across the
   // width of the wall a second frieze of leaves fills the spaces between buds.
-  if(uGallery>.5 && uFestival<.5){
+  if(uGallery>.5){
     vec2 spread=vec2((q.x-.5)*aspect,y);
     vec2 motif=vec2(.418,.48)+(spread-vec2(.015,.343))*1.76;
     float layer=floor((motif.y+.09)/1.53);
@@ -65,7 +64,7 @@ void main() {
   }
   city=(q-uRect.xy)/uRect.zw;
   float mask=feather(city,.031);
-  mask*=mix(smoothstep(.03,.24,city.x),1.,uFestival);
+  mask*=smoothstep(.03,.24,city.x);
   float nearby=textureLod(uMonument,city,3.8).r;
   float contour=smoothstep(.0,.09,nearby)*mask;
   float ripple=sin(uTime*.71+city.x*4.5-2.*city.y);
@@ -81,7 +80,6 @@ void main() {
   float phone=1.-step(741.,uView.x);
   float copy=mix((1.-smoothstep(.13,.31,abs(q.x-.235)))*(1.-smoothstep(.08,.27,abs(q.y-.45))),
                  smoothstep(.31,.60,q.y),phone);
-  copy=mix(copy,1.-smoothstep(.18,.37,length((q-vec2(.5,.31))*vec2(.93,1.))),uFestival);
   float contrast=mix(.62,1.,max(uIntro,uGallery));
   contrast*=1.-copy*uIntro*.5;
   float z=elevation*lift;
