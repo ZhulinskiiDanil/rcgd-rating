@@ -340,7 +340,8 @@ export function mountRack(
   }
   const observer = new ResizeObserver(resize);
   const inView = new IntersectionObserver((entries) => {
-    visible = !!entries[0]?.isIntersecting;
+    // A resize can move the canvas out of view and back within one batch.
+    visible = !!entries.at(-1)?.isIntersecting;
     if (visible) wakeup();
   });
   observer.observe(canvas);
