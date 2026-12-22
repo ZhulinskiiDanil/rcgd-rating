@@ -73,7 +73,10 @@ export function numerals() {
 }
 
 export function printCover(level: Level, image?: HTMLImageElement) {
-  const c = sheet(512, 288);
+  // Local source art can resolve finer detail than the 480px video thumbnails.
+  const scaleFactor = image && image.naturalWidth >= 768 ? 1.5 : 1;
+  const c = sheet(512 * scaleFactor, 288 * scaleFactor);
+  c.scale(scaleFactor, scaleFactor);
   c.fillStyle = "#242324";
   c.fillRect(0, 0, 512, 288);
   if (image) {

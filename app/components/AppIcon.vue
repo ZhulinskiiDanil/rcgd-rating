@@ -1,6 +1,7 @@
 <script setup lang="ts">
 withDefaults(defineProps<{ name: string; size?: number }>(), { size: 20 });
 const paths: Record<string, string> = {
+  expand: "M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6",
   disc: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Zm-7.5 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM6 12a6 6 0 0 1 6-6m6 6a6 6 0 0 1-6 6",
   wave: "M2 9c5-7 11 7 20 0M2 15c5-7 11 7 20 0",
   shelf: "M3 19V5h4v14zM10 19V5h3v14zM16 6l3-1 3 13-3 1z",

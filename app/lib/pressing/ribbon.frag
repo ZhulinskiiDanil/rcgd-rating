@@ -6,7 +6,7 @@ in vec3 N;
 in vec3 V;
 in vec2 st;
 out vec4 outColor;
-uniform sampler2D cover, numerals;
+uniform sampler2D numerals;
 uniform float accent, opacity, rank;
 
 float line(float d,float width,float aa){
@@ -33,15 +33,8 @@ void main() {
   vec3 linen=vec3(.93,.897,.808);
   vec3 vermilion=vec3(.873,.203,.079);
   vec3 color=mix(linen,vermilion,accent);
-  float imageMix=smoothstep(.19,.89,accent);
-  float top=mix(.26,.108,accent);
-  vec2 pic=vec2((u-.068)/.864,(v-top)/max(.016,.436*accent));
-  float border=min(min(pic.x,pic.y*.5),min(1.-pic.x,(1.-pic.y)*.5));
-  vec3 print=texture(cover,pic).rgb;
-  color=mix(color,print,imageMix*smoothstep(-aa,aa,border));
-  color+=vec3(.12,.085,.064)*line(border,.002,aa)*imageMix;
-  float numberY=mix(.503,.701,accent);
-  float numberH=mix(.374,.303,accent);
+  float numberY=mix(.489,.46,accent);
+  float numberH=mix(.405,.445,accent);
   float text=digits(vec2((u-.055)/.86,(v-numberY)/numberH+.5));
   color=mix(color,mix(vec3(.107,.086,.073),vec3(1.,.989,.917),accent),text);
 

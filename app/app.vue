@@ -157,7 +157,11 @@ useHead(() => ({
       :class="home ? 'dawn grain' : 'site-haze grain'"
       aria-hidden="true"
     />
-    <ReliefWall v-if="!discs" :dark="dark" :home="home" />
+    <ReliefWall
+      v-if="!discs"
+      :dark="dark"
+      :home="home && route.query.hero === 'city'"
+    />
     <header ref="top" class="masthead wrap" @keydown.esc="closePanel">
       <div class="brand-zone">
         <SiteBrand v-if="!gallery" @click="panel = null" /><AmbientSwitch />

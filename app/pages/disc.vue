@@ -2,24 +2,11 @@
 import { levelVictors } from "#shared/utils/victors";
 import { edition } from "~/lib/pressing/labels";
 import { wrap } from "~/lib/pressing/layout";
-import type { mountRack } from "~/lib/pressing/rack";
+import { collection } from "~/lib/pressing/collection";
 const { data, error, refresh } = await useCatalog();
 const route = useRoute();
 const router = useRouter();
-const dark = inject<Readonly<Ref<boolean>>>("spb-dark", ref(false));
-const levels = computed(
-  () =>
-    data.value?.levels
-      .filter(
-        (l) =>
-          l.localRank &&
-          !l.deletedAt &&
-          !l.listExcluded &&
-          !l.equivalentToId &&
-          (l.status === "main" || l.status === "extended"),
-      )
-      .sort((a, b) => a.localRank! - b.localRank!) ?? [],
-);
+const levels = computed(() => collection(data.value?.levels));
 const count = computed(() => levels.value.length);
 const last = useState("disc-position", () => 0);
 const preferred = Number(route.query.rank);
@@ -47,8 +34,6 @@ const duration = computed(() => {
   const n = chosen.value?.length;
   return n ? Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0") : "";
 });
-const canvas = ref<HTMLCanvasElement>();
-const preparing = ref(true);
 const heading = ref<HTMLHeadingElement>();
 let titleResize: ResizeObserver | undefined;
 // Reserve a single line for every title and measure the actual font, including uppercase and wide letters.
@@ -71,17 +56,27 @@ watch(
   },
   { flush: "post" },
 );
-const ready = ref(false),
-  flat = ref(false);
-const prefs = computed(() => ({
-  index: index.value,
-  shelf: shelf.value,
-  inspect: inspecting.value,
-  open: open.value,
-  night: dark.value,
-}));
-let rack: ReturnType<typeof mountRack>;
-let mounting = 0;
+const { canvas, ready, flat, preparing, reset } = useDiscRack(
+  levels,
+  () => ({
+    index: index.value,
+    shelf: shelf.value,
+    inspect: inspecting.value,
+    open: open.value,
+  }),
+  (l) => (data.value ? levelVictors(data.value, l.id) : []),
+  {
+    select,
+    view,
+    toggle,
+    close,
+    follow(i) {
+      const level = levels.value[i];
+      if (i === index.value && level) navigateTo("/levels/" + level.id);
+      else select(i);
+    },
+  },
+);
 let openedHere = false;
 const caseButton = ref<HTMLButtonElement>(),
   lidButton = ref<HTMLButtonElement>();
@@ -132,9 +127,9 @@ function setShelf(mode: boolean) {
   shelf.value = mode;
   saveChoice();
 }
-const toggle = () => {
+function toggle() {
   open.value = !open.value;
-};
+}
 async function view(i = index.value) {
   select(i);
   if (!chosen.value) return;
@@ -171,7 +166,6 @@ watch(
   },
   { immediate: true },
 );
-watch(prefs, (next) => rack?.update(next), { flush: "post" });
 watch(levels, () => {
   index.value = Math.max(
     0,
@@ -179,56 +173,7 @@ watch(levels, () => {
       (l) => l.id === (Number(route.query.case) || last.value),
     ),
   );
-  if (import.meta.client) nextTick(start);
 });
-function unavailable() {
-  rack?.destroy();
-  rack = undefined;
-  preparing.value = false;
-  ready.value = false;
-  flat.value = true;
-}
-async function start() {
-  const id = ++mounting;
-  rack?.destroy();
-  rack = undefined;
-  ready.value = false;
-  preparing.value = true;
-  if (!canvas.value || !count.value) return;
-  try {
-    const { mountRack } = await import("~/lib/pressing/rack");
-    if (id !== mounting || !canvas.value) return;
-    rack = mountRack(
-      canvas.value,
-      levels.value,
-      (l) => (data.value ? levelVictors(data.value, l.id) : []),
-      prefs.value,
-      {
-        select,
-        view,
-        toggle,
-        close,
-        follow: (i) => {
-          const level = levels.value[i];
-          if (i === index.value && level) navigateTo("/levels/" + level.id);
-          else select(i);
-        },
-        busy: (value) => {
-          preparing.value = value;
-        },
-        ready: () => {
-          ready.value = true;
-          flat.value = false;
-        },
-        lost: unavailable,
-      },
-    );
-    if (!rack) unavailable();
-  } catch (e) {
-    if (import.meta.dev) console.warn(e);
-    unavailable();
-  }
-}
 function keys(e: KeyboardEvent) {
   if (
     e.defaultPrevented ||
@@ -269,14 +214,11 @@ onMounted(() => {
   if (heading.value) titleResize.observe(heading.value);
   document.fonts.ready.then(fitTitle);
   fitTitle();
-  start();
   window.addEventListener("keydown", keys);
 });
 onBeforeUnmount(() => {
   clearTimeout(syncTimer);
   titleResize?.disconnect();
-  mounting++;
-  rack?.destroy();
   window.removeEventListener("keydown", keys);
 });
 </script>
@@ -326,19 +268,7 @@ onBeforeUnmount(() => {
             >#{{ String(chosen.localRank).padStart(3, "0") }} &nbsp; / &nbsp;
             {{ chosen.name }}</span
           >
-          <i
-            aria-hidden="true"
-            :style="{
-              '--plate': label.run < 18 ? 'url(' + label.src + ')' : 'none',
-              '--cut':
-                (label.tile % 3) * 50 +
-                '% ' +
-                Math.floor(label.tile / 3) * 50 +
-                '%',
-            }"
-          >
-            <LevelArtwork :level="chosen" eager />
-          </i>
+          <DiscPrint :level="chosen" />
         </button>
       </div>
     </div>
@@ -365,7 +295,7 @@ onBeforeUnmount(() => {
       <button class="bare index" @click="close">
         <AppIcon name="back" :size="17" />К коллекции
       </button>
-      <button v-if="!flat" class="bare index" @click="rack?.reset()">
+      <button v-if="!flat" class="bare index" @click="reset">
         <AppIcon name="replay" :size="17" />Сбросить ракурс
       </button>
     </div>
@@ -900,55 +830,8 @@ canvas {
         inset 0 1px 3px #0001,
         1px 0 #0001;
     }
-    i {
-      position: relative;
-      display: block;
+    .disc-print {
       width: 93%;
-      aspect-ratio: 1;
-      overflow: hidden;
-      border-radius: 50%;
-      isolation: isolate;
-      mask-image: radial-gradient(circle, #0000 11%, black 11.6%);
-      &::before,
-      &::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        border-radius: inherit;
-        pointer-events: none;
-      }
-      &::before {
-        background: var(--plate) var(--cut) / 300% 300%;
-        z-index: 1;
-      }
-      &::after {
-        z-index: 2;
-        box-shadow:
-          inset 0 0 0 2px #6b7779aa,
-          inset 0 0 0 4px #f4fcffaa;
-        background:
-          radial-gradient(
-            circle,
-            #252527a1 13%,
-            #aeb4b6 13.8%,
-            #3736368a 15%,
-            transparent 15.6%
-          ),
-          conic-gradient(
-            from -0.22turn,
-            transparent,
-            #fffbcd29,
-            transparent 25%,
-            #e0fffc33,
-            transparent 63%,
-            #d0edff20,
-            transparent
-          );
-      }
-    }
-    :deep(.level-artwork) {
-      position: absolute;
-      inset: 0;
     }
   }
 }

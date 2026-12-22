@@ -1,7 +1,12 @@
 <script setup lang="ts">
-import { regionalFirstVictors } from "#shared/utils/victors";
+import { collection } from "~/lib/pressing/collection";
+import { levelVictors, regionalFirstVictors } from "#shared/utils/victors";
 import { formatScore } from "#shared/utils/presentation";
 const { data, error, refresh } = await useCatalog();
+const route = useRoute();
+const discs = computed(() => collection(data.value?.levels));
+const discVictors = (id: number) =>
+  data.value ? levelVictors(data.value, id) : [];
 const mainLevels = computed(
   () =>
     data.value?.levels
@@ -39,7 +44,12 @@ useHead({ title: "СПб Demonlist — демоны Санкт-Петербур�
 </script>
 <template>
   <div class="home">
-    <CityPrologue />
+    <DiscPrologue
+      v-if="route.query.hero !== 'city' && discs.length"
+      :levels="discs"
+      :victors="discVictors"
+    />
+    <CityPrologue v-else />
     <div class="wrap home-content">
       <div v-if="error" class="error" role="alert">
         Не удалось загрузить данные.

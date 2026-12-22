@@ -74,15 +74,9 @@ export class Ribbon {
   width = 0;
   height = 0;
   constructor(readonly index: number) {}
-  update(
-    pose: Pose,
-    cam: Camera,
-    dt: number,
-    reduced: boolean,
-    hasCover: boolean,
-  ) {
+  update(pose: Pose, cam: Camera, dt: number, reduced: boolean) {
     const dist = Math.abs(pose.delta);
-    const emphasis = hasCover ? Math.exp(-2.78 * dist * dist) : 0;
+    const emphasis = Math.exp(-2.78 * dist * dist);
     const pin = onDisc(pose, discCentre, -0.494, -0.009);
     const f = cam.f / -pin[2];
     const room = (cam.height * 0.965 - cam.height / 2) / f + pin[1];
@@ -97,10 +91,10 @@ export class Ribbon {
     if (Math.abs(this.accent - emphasis) < 0.001) this.accent = emphasis;
     const w = mix(
       clamp(0.166 * pose.size, 43 / f, 91 / f),
-      clamp(0.405 * pose.size, 104 / f, 224 / f),
+      clamp(0.361 * pose.size, 96 / f, 194 / f),
       this.accent,
     );
-    const aspect = mix(0.89, 1.095, this.accent);
+    const aspect = mix(0.84, 0.747, this.accent);
     this.width = Math.max(0.06, Math.min(w, room / aspect));
     this.height = this.width * aspect;
     const old = this.anchor ?? pin;

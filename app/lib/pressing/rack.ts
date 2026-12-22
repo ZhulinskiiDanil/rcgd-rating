@@ -1,6 +1,7 @@
 import type { Level } from "#shared/types/domain";
 import type { Victor } from "#shared/utils/victors";
 import { createStudio } from "./renderer";
+import { wheelDistance } from "./collection";
 import {
   camera,
   clamp,
@@ -35,6 +36,7 @@ export function mountRack(
   victors: (level: Level) => Victor[],
   prefs: RackPrefs,
   events: Events,
+  embedded = false,
 ) {
   const count = levels.length;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
@@ -97,6 +99,7 @@ export function mountRack(
     if (!w || !h || (cam.width === w && cam.height === h)) return;
     cam = camera(w, h);
     gpu!.resize(cam);
+    if (generation) prepare();
     wakeup();
   }
   function nextLayout() {
@@ -128,14 +131,14 @@ export function mountRack(
       if (!prepared) last = 0;
       prepared = true;
       events.busy(false);
-      if (!prefs.inspect) gpu!.nearby(index);
+      if (!prefs.inspect) gpu!.nearby(dest);
       wakeup();
     };
     if (hot) {
       finish();
       return;
     }
-    // Keep the ruler live while scrubbing. Intermediate positions use the numbered seam only.
+    // Keep the ruler live while scrubbing. Uncached positions retain the city print and rank.
     prepared = !first && rapid;
     events.busy(true);
     const start = async () => {
@@ -143,13 +146,7 @@ export function mountRack(
         if (first)
           await gpu!.prime(dest, index, night, () => generation === token);
         else
-          await gpu!.prepare(
-            dest,
-            index,
-            inspect,
-            returning,
-            () => generation === token,
-          );
+          await gpu!.prepare(dest, index, inspect, () => generation === token);
         finish();
       } catch (error) {
         if (!dead && token === generation) {
@@ -263,7 +260,7 @@ export function mountRack(
         pitch = clamp(tracking.turnY + (dy * 4) / cam.height, -1.47, 1.47);
       } else {
         const step = clamp(cam.f * 0.067, 78, 180);
-        const value = tracking.start - (dx - 0.2 * dy) / step;
+        const value = tracking.start - (embedded ? dx : dx - 0.2 * dy) / step;
         const elapsed = clamp(e.timeStamp - previous, 12, 100);
         speed = clamp((value - target) / elapsed, -0.028, 0.028);
         previous = e.timeStamp;
@@ -325,10 +322,8 @@ export function mountRack(
     wakeup();
   };
   function scroll(e: WheelEvent) {
-    if (e.ctrlKey || e.metaKey || prefs.inspect || tracking) return;
-    const change =
-      (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) *
-      (e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? 120 : 1);
+    if (prefs.inspect || tracking) return;
+    const change = wheelDistance(e, embedded);
     if (!change) return;
     e.preventDefault();
     if (e.timeStamp - wheelTime > 155 || change * wheel < 0) wheel = 0;

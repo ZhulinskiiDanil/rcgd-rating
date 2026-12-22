@@ -527,10 +527,9 @@ a.level-row:hover {
   }
   &.with-victors {
     .level-row {
-      grid-template-columns: var(--rank) var(--cover) minmax(0, 1fr) minmax(
-          160px,
-          24%
-        ) max-content;
+      grid-template-columns:
+        var(--rank) var(--cover) minmax(0, 1fr) minmax(160px, 24%)
+        max-content;
       grid-template-areas: "rank cover title victors number";
     }
     .list-heading {
@@ -596,8 +595,19 @@ a.level-row:hover {
     --rank: 54px;
   }
 }
+@media (min-width: 1051px) {
+  .catalog-levels.tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .catalog-levels.list {
+    --cover: clamp(115px, 11vw, 168px);
+    --gap: 14px;
+    --side: 18px;
+    --rank: 54px;
+  }
+}
 @media (min-width: 1051px) and (max-width: 1260px) {
-  :root[data-design="sails"] .list.with-victors {
+  .catalog-levels.list.with-victors {
     .list-heading {
       display: none;
     }

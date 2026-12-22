@@ -4,7 +4,8 @@ import { assemble, createTexture } from "../relief/gpu";
 import { buildCase, hinge } from "./jewel";
 import { ticket, booklet, patina, edition } from "./labels";
 import { camera, type Pose } from "./layout";
-import { decodeImage, flushed, makeRibbons } from "./ribbons";
+import { makeRibbons } from "./ribbons";
+import { decodeImage, flushed, makeCovers } from "./covers";
 import vertex from "./jewel.vert?raw";
 import fragment from "./jewel.frag?raw";
 
@@ -63,6 +64,7 @@ export function createStudio(
     lid: at("lidAngle"),
     focus: at("focus"),
     fade: at("fade"),
+    printed: at("printed"),
   };
   const aniso = gl.getExtension("EXT_texture_filter_anisotropic");
   const maxSamples = aniso
@@ -119,7 +121,9 @@ export function createStudio(
 
   const controller = new AbortController();
   const { signal } = controller;
-  const ribbons = makeRibbons(gl, levels, upload, signal);
+  gl.uniform1i(at("preview"), 6);
+  const covers = makeCovers(gl, levels, upload, signal);
+  const ribbons = makeRibbons(gl, levels, upload);
   gl.bindVertexArray(vao);
   gl.useProgram(program);
   let cam = camera(1, 1);
@@ -178,6 +182,9 @@ export function createStudio(
       gl.clear(gl.DEPTH_BUFFER_BIT);
       const { run, ink, tile } = art[index]!;
       title(index);
+      const preview = covers.texture(index);
+      bind(6, preview ?? textures[0]!);
+      gl.uniform1f(u.printed, preview ? 1 : 0);
       if (opening > 0.001) printInsert(index);
       const angle = opening * 2.94;
       gl.uniform3f(u.joint, Math.cos(angle), Math.sin(angle), hinge);
@@ -226,7 +233,7 @@ export function createStudio(
         (cam.f * 2) / cam.height,
       );
     },
-    // All visible spines, both plates, the cover and its booklet are final before starting the clock.
+    // All visible spines and previews, both plates and the selected booklet are final before starting the clock.
     async prime(
       poses: Pose[],
       index: number,
@@ -234,11 +241,7 @@ export function createStudio(
       current: () => boolean,
     ) {
       atlas ??= materials();
-      await Promise.all([
-        atlas,
-        ribbons.prepare(index),
-        poses.length > 1 ? ribbons.sides(index) : undefined,
-      ]);
+      await Promise.all([atlas, covers.prepare(poses, index)]);
       if (signal.aborted || !current()) return;
       printInsert(index);
       draw(poses, night, 0, true);
@@ -246,32 +249,30 @@ export function createStudio(
     },
     has(poses: Pose[], index: number, inspect: boolean) {
       return (
-        ribbons.has(index) &&
         (!inspect || leaf === index) &&
-        poses.every((pose) => spines.has(pose.index))
+        poses.every(
+          (pose) => spines.has(pose.index) && covers.texture(pose.index),
+        )
       );
     },
     async prepare(
       poses: Pose[],
       index: number,
       inspect: boolean,
-      returning: boolean,
       current: () => boolean,
     ) {
-      await Promise.all([
-        ribbons.prepare(index),
-        returning ? ribbons.sides(index) : undefined,
-      ]);
+      await covers.prepare(poses, index);
       if (signal.aborted || !current()) return;
       for (const pose of poses) if (!spines.has(pose.index)) title(pose.index);
       if (inspect) printInsert(index);
       await flushed(gl, signal);
     },
-    nearby: ribbons.nearby,
+    nearby: covers.nearby,
     pick: ribbons.pick,
     draw,
     destroy() {
       controller.abort();
+      covers.destroy();
       ribbons.destroy();
       for (const t of [...textures, ...spines.values()]) gl.deleteTexture(t);
       spines.clear();

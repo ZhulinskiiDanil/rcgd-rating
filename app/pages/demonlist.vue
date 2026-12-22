@@ -4,7 +4,6 @@ import { regionalFirstVictors } from "#shared/utils/victors";
 const { data, error, refresh } = await useCatalog();
 const { data: session } = await useAccount();
 const route = useRoute();
-const { playful } = useDesign();
 const search = useState("level-filter", () => "");
 const completion = useState("level-progress", () => "all");
 const view = useLevelView("catalog");
@@ -153,7 +152,7 @@ const levels = computed(() =>
 useHead({ title: "Демонлист · СПб Demonlist" });
 </script>
 <template>
-  <section class="list-page" :class="{ directory: playful }">
+  <section class="list-page">
     <div class="index-tools">
       <header class="catalog-title">
         <div>
@@ -251,6 +250,7 @@ useHead({ title: "Демонлист · СПб Demonlist" });
       </div>
       <LevelTable
         v-else
+        class="catalog-levels"
         :key="tier"
         :levels="levels"
         :view="view"
@@ -413,26 +413,23 @@ h1 {
   min-height: 50px;
   padding-inline: 24px;
 }
-.directory {
-  h1 {
-    font: var(--display-weight) clamp(36px, 4.35vw, 70px)/1.14 var(--display);
-    letter-spacing: var(--display-tracking);
-    transform: rotate(-2.2deg);
-  }
+:root[data-design="sails"] h1 {
+  font-family: var(--display);
+  line-height: 1.14;
+  letter-spacing: var(--display-tracking);
+  transform: rotate(-2.2deg);
 }
 @media (min-width: 1051px) {
-  .directory {
+  .list-page {
     display: grid;
     grid-template-columns: clamp(270px, 23vw, 320px) minmax(0, 1fr);
     align-items: start;
     gap: clamp(30px, 4vw, 70px);
-  }
-  .directory .index-tools {
-    position: sticky;
-    top: 24px;
-    margin: 0;
-  }
-  .directory {
+    .index-tools {
+      position: sticky;
+      top: 24px;
+      margin: 0;
+    }
     .catalog-title {
       margin: 0 0 20px;
       align-items: start;
@@ -493,6 +490,11 @@ h1 {
     }
   }
 }
+@media (min-width: 741px) and (max-width: 1050px) {
+  :root[data-design="sails"] h1 {
+    font-size: clamp(36px, 4.35vw, 70px);
+  }
+}
 @media (max-width: 970px) {
   .toolbelt {
     align-items: stretch;
@@ -528,7 +530,7 @@ h1 {
     margin-top: 13px;
     max-width: 84%;
   }
-  .directory h1 {
+  :root[data-design="sails"] h1 {
     font-size: clamp(27px, 6.6vw, 42px);
   }
   .list-tabs {
@@ -593,7 +595,7 @@ h1 {
   }
 }
 @media (max-width: 355px) {
-  .directory h1 {
+  :root[data-design="sails"] h1 {
     font-size: 24px;
   }
   .search-field svg {

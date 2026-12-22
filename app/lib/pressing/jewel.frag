@@ -8,7 +8,8 @@ in vec3 V;
 in vec2 st;
 flat in int kind;
 out vec4 outColor;
-uniform sampler2D plates, others, ticket, insert, wear;
+uniform sampler2D plates, others, ticket, insert, wear, preview;
+uniform float printed;
 uniform vec2 tile;
 uniform vec3 ink;
 uniform float run;
@@ -72,6 +73,13 @@ void main() {
       color=mix(mix(ink*.28,ink,smoothstep(.03,.46,v)),paper,smoothstep(.43,.88,v));
       if(mod(run,4.)>1.5) color=mix(deep,art,.46+v*.52);
     }else color=art;
+    // Bisect the actual face through its spindle. Both inks share the
+    // polycarbonate reflections, lettering and diffraction of the outer ring.
+    float split=dot(p,vec2(.8,-.6));
+    float pixel=max(fwidth(split),.00045);
+    vec2 photo=(run==0.?vec2(.204,.468):vec2(.5,.5))+vec2(p.x-.218,-p.y-.054)*vec2(.65,1.15556);
+    vec3 thumbnail=texture(preview,abs(photo)).rgb;
+    color=mix(color,thumbnail,printed*smoothstep(-.5*pixel,.5*pixel,split));
     float rim=1.-smoothstep(.119,.121,d);
     float outer=smoothstep(.456,.46,d);
     vec3 foil=diffract(r,p);
