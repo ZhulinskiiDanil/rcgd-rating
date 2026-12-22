@@ -23,14 +23,14 @@
 @include local-font("Wix Madefor Display", "wix", 400 800);
 
 :root {
-  --bg: #f3f1eb;
-  --surface: #fffefa;
-  --surface-raised: #f1ede5;
-  --text: #25231f;
-  --muted: #6d6258;
-  --accent: #b13c11;
-  --signal: #b34924;
-  --accent-soft: #ffe1cc;
+  --bg: #f8f5ed;
+  --surface: #fffef9;
+  --surface-raised: #efebe4;
+  --text: #222323;
+  --muted: #66635e;
+  --accent: #a72d21;
+  --signal: #b63423;
+  --accent-soft: #ffe6ce;
   --on-accent: #fff;
   --warm: #8d5617;
   --warm-soft: #fcecc9;
@@ -41,14 +41,14 @@
   --bronze: #975536;
   --art-bg: #362b23;
   --art-text: #fff;
-  --line: rgba(77, 44, 21, 0.14);
+  --line: rgba(46, 39, 30, 0.14);
   --light: rgba(255, 255, 255, 0.92);
-  --glass: rgba(255, 254, 248, 0.61);
-  --ink: #282521;
-  --on-ink: #fffcf6;
-  --sky: #e0d9c9;
-  --water: #206f67;
-  --umber: 87 50 18;
+  --glass: rgba(255, 253, 245, 0.63);
+  --ink: #222323;
+  --on-ink: #fffef8;
+  --sky: #ecd5b7;
+  --water: #356364;
+  --umber: 60 50 38;
   --radius: 26px;
   --radius-sm: 15px;
   --control: 15px;
@@ -94,21 +94,6 @@
   -webkit-font-smoothing: antialiased;
 }
 :root[data-design="sails"] {
-  --bg: #f8f5ed;
-  --surface: #fffef9;
-  --surface-raised: #efebe4;
-  --text: #222323;
-  --muted: #66635e;
-  --accent: #a72d21;
-  --accent-soft: #ffe6ce;
-  --signal: #b63423;
-  --ink: #222323;
-  --on-ink: #fffef8;
-  --sky: #ecd5b7;
-  --water: #356364;
-  --line: rgba(46, 39, 30, 0.14);
-  --umber: 60 50 38;
-  --glass: rgba(255, 253, 245, 0.63);
   --heading: var(--ui);
   --display: var(--heading);
   --display-weight: 730;
@@ -265,6 +250,7 @@ main:focus {
       transparent 75%
     );
 }
+:root[data-theme="light"] .site-haze,
 :root[data-design="sails"] .site-haze {
   background:
     radial-gradient(ellipse at 18% -16%, var(--sky), transparent 64%),

@@ -299,11 +299,10 @@ function note(plan: Plan) {
 </template>
 <style scoped lang="scss">
 .forecast {
-  margin-top: var(--unit);
   min-width: 0;
 }
-.forecast.standalone {
-  margin-top: 22px;
+.forecast:not(.standalone) {
+  margin-top: var(--unit);
 }
 .forecast-heading {
   margin-bottom: 20px;

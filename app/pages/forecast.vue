@@ -96,6 +96,7 @@ useHead({ title: "Будущий рейтинг · СПб Demonlist" });
 }
 .filters {
   gap: 16px;
+  margin-bottom: 22px;
   label {
     font-size: 14px;
     color: var(--muted);

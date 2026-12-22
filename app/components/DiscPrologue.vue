@@ -440,6 +440,11 @@ canvas {
   }
   h1 span {
     display: inline-block;
+  }
+}
+:root[data-theme="light"],
+:root[data-design="sails"] {
+  h1 span {
     color: var(--accent);
   }
   .ts-button {

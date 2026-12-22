@@ -88,30 +88,6 @@ useHead({ title: "СПб Demonlist — демоны Санкт-Петербур�
             ><AppIcon name="book" :size="17" />Как считается рейтинг</NuxtLink
           >
         </section>
-        <section class="updates" v-if="recent?.length">
-          <header class="section-heading">
-            <h2>Последние изменения</h2>
-            <NuxtLink class="text-link" to="/changelog"
-              >История <AppIcon name="diagonal" :size="17"
-            /></NuxtLink>
-          </header>
-          <NuxtLink
-            v-for="entry in recent.slice(0, 5)"
-            :key="entry.id"
-            class="update"
-            :to="
-              entry.entityId &&
-              data?.levels.some(
-                (l) => l.id === entry.entityId && l.status !== 'catalog',
-              )
-                ? '/levels/' + entry.entityId
-                : '/changelog'
-            "
-          >
-            <time :datetime="entry.createdAt">{{ day(entry.createdAt) }}</time
-            ><span>{{ entry.title }}</span>
-          </NuxtLink>
-        </section>
         <section class="boroughs">
           <header class="section-heading">
             <h2>Районы</h2>
@@ -136,6 +112,30 @@ useHead({ title: "СПб Demonlist — демоны Санкт-Петербур�
             </li>
           </ol>
         </section>
+        <section class="updates" v-if="recent?.length">
+          <header class="section-heading">
+            <h2>Последние изменения</h2>
+            <NuxtLink class="text-link" to="/changelog"
+              >История <AppIcon name="diagonal" :size="17"
+            /></NuxtLink>
+          </header>
+          <NuxtLink
+            v-for="entry in recent.slice(0, 5)"
+            :key="entry.id"
+            class="update"
+            :to="
+              entry.entityId &&
+              data?.levels.some(
+                (l) => l.id === entry.entityId && l.status !== 'catalog',
+              )
+                ? '/levels/' + entry.entityId
+                : '/changelog'
+            "
+          >
+            <time :datetime="entry.createdAt">{{ day(entry.createdAt) }}</time
+            ><span>{{ entry.title }}</span>
+          </NuxtLink>
+        </section>
       </div>
       <div class="source">
         <SourceStatus :sync="data?.sync ?? null" /><NuxtLink to="/rules#sources"
@@ -151,9 +151,8 @@ useHead({ title: "СПб Demonlist — демоны Санкт-Петербур�
 }
 .boards {
   display: grid;
-  grid-template-columns: 1.04fr 1fr;
-  gap: clamp(36px, 6.6vw, 108px);
-  row-gap: var(--unit);
+  grid-template-columns: 1.13fr 1fr;
+  gap: clamp(24px, 4vw, 70px);
   margin-top: var(--unit);
 }
 .section-heading {
@@ -162,11 +161,18 @@ useHead({ title: "СПб Demonlist — демоны Санкт-Петербур�
 }
 .people,
 .boroughs {
+  --weight: 770;
   min-width: 0;
 }
+.people {
+  align-self: start;
+  padding: clamp(22px, 2.4vw, 40px);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  border-radius: 34px;
+}
 .boroughs {
-  grid-column: 2;
-  grid-row: 1;
+  align-self: center;
 }
 .boards ol {
   list-style: none;
@@ -210,6 +216,7 @@ useHead({ title: "СПб Demonlist — демоны Санкт-Петербур�
   font-weight: 550;
 }
 .boards li:first-child .place {
+  transform: rotate(-8deg);
   color: #783e05;
   background: linear-gradient(130deg, #fff1bc, #ffc56e);
   box-shadow: inset 0 1px 2px #fff9;
@@ -260,6 +267,7 @@ useHead({ title: "СПб Demonlist — демоны Санкт-Петербур�
 }
 .updates {
   grid-column: 1/-1;
+  margin-top: 22px;
 }
 .update {
   display: grid;
@@ -299,32 +307,7 @@ useHead({ title: "СПб Demonlist — демоны Санкт-Петербур�
     color: var(--text);
   }
 }
-:root[data-design="sails"] {
-  .boards {
-    grid-template-columns: 1.13fr 1fr;
-    gap: clamp(24px, 4vw, 70px);
-  }
-  .people {
-    padding: clamp(22px, 2.4vw, 40px);
-    background: var(--surface);
-    box-shadow: var(--shadow);
-    border-radius: var(--radius);
-    align-self: start;
-  }
-  .boroughs {
-    align-self: center;
-  }
-  .boards li:first-child .place {
-    transform: rotate(-8deg);
-  }
-  .updates {
-    margin-top: 22px;
-  }
-}
 @media (max-width: 980px) {
-  .boards {
-    column-gap: 5vw;
-  }
   .boards li a {
     gap: 10px;
   }
@@ -337,8 +320,7 @@ useHead({ title: "СПб Demonlist — демоны Санкт-Петербур�
   }
 }
 @media (max-width: 760px) {
-  .boards,
-  :root[data-design="sails"] .boards {
+  .boards {
     grid-template-columns: minmax(0, 1fr);
     row-gap: var(--unit);
   }
@@ -347,10 +329,6 @@ useHead({ title: "СПб Demonlist — демоны Санкт-Петербур�
   }
   .section-heading {
     align-items: center;
-  }
-  .boroughs {
-    grid-column: auto;
-    grid-row: 2;
   }
   .update {
     grid-template-columns: 56px 1fr;
@@ -384,7 +362,8 @@ useHead({ title: "СПб Demonlist — демоны Санкт-Петербур�
     flex-wrap: wrap;
     gap: 12px;
   }
-  :root[data-design="sails"] .people {
+  .people {
+    border-radius: 25px;
     padding: 18px;
     margin-inline: -7px;
   }

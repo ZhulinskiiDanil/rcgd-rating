@@ -4,20 +4,50 @@ import { progressPosition, geometricMean } from "#shared/utils/rating";
 const section = ref("players");
 const barHeight = (n: number | "" | undefined) =>
   n && n >= 1 && n <= 150 ? (151 - n) / 150 : n === "" ? 1 / 150 : 0;
-let watched: IntersectionObserver | undefined;
+const rulesContent = ref<HTMLElement>();
+let frame = 0;
+let sections: HTMLElement[] = [];
+
+function updateSection() {
+  frame = 0;
+  const last = sections.at(-1);
+  if (!last) return;
+  const atEnd =
+    window.scrollY + window.innerHeight >=
+    document.documentElement.scrollHeight - 1;
+  if (atEnd) {
+    // Tall windows can clamp several different anchors to the same scroll position.
+    const target = sections.find(
+      (el) => el.id === window.location.hash.slice(1),
+    );
+    section.value =
+      target && target.getBoundingClientRect().top >= -1 ? target.id : last.id;
+    return;
+  }
+  const readingLine = Math.min(160, window.innerHeight * 0.22);
+  section.value =
+    sections.findLast((el) => el.getBoundingClientRect().top <= readingLine)
+      ?.id ?? "players";
+}
+
+function scheduleSection() {
+  if (!frame) frame = requestAnimationFrame(updateSection);
+}
 onMounted(() => {
-  watched = new IntersectionObserver(
-    (entries) => {
-      const current = entries.find((entry) => entry.isIntersecting);
-      if (current) section.value = current.target.id;
-    },
-    { rootMargin: "-4% 0px -74% 0px" },
+  sections = Array.from(
+    rulesContent.value!.querySelectorAll<HTMLElement>(".rule-section"),
   );
-  document
-    .querySelectorAll(".rule-section")
-    .forEach((el) => watched?.observe(el));
+  window.addEventListener("scroll", scheduleSection, { passive: true });
+  window.addEventListener("resize", scheduleSection);
+  window.addEventListener("hashchange", scheduleSection);
+  scheduleSection();
 });
-onBeforeUnmount(() => watched?.disconnect());
+onBeforeUnmount(() => {
+  window.removeEventListener("scroll", scheduleSection);
+  window.removeEventListener("resize", scheduleSection);
+  window.removeEventListener("hashchange", scheduleSection);
+  cancelAnimationFrame(frame);
+});
 const examplePlace = ref(12),
   exampleProgress = ref(75),
   exampleList = ref(50),
@@ -85,7 +115,7 @@ useHead({ title: "Как считается рейтинг · СПб Demonlist" 
           ><AppIcon name="archive" />Legacy и история</a
         >
       </nav>
-      <div class="rules-content">
+      <div ref="rulesContent" class="rules-content">
         <section id="players" class="rule-section">
           <h2>Рейтинг игроков</h2>
           <p>
@@ -207,12 +237,12 @@ useHead({ title: "Как считается рейтинг · СПб Demonlist" 
               ><label class="progress-control"
                 ><span
                   >Прогресс c <strong>{{ exampleProgress }}%</strong></span
-                ><input
-                  v-model.number="exampleProgress"
-                  type="range"
-                  min="1"
-                  max="99"
-                  step="1"
+                ><RangeSlider
+                  v-model="exampleProgress"
+                  :min="1"
+                  :max="99"
+                  aria-label="Прогресс прохождения"
+                  :aria-valuetext="exampleProgress + '%'"
                 /><span class="range-endpoints"
                   ><span>1%</span><span>99%</span></span
                 ></label
@@ -554,7 +584,7 @@ dt {
     grid-area: 2/1/3/3;
   }
 }
-.progress-control > span,
+.progress-control > span:first-child,
 .range-endpoints {
   display: flex;
   align-items: center;
@@ -568,14 +598,8 @@ dt {
   font-size: 13px;
   color: var(--muted);
 }
-.progress-control input {
-  padding: 0;
-  min-height: 22px;
-  border: none;
-  box-shadow: none;
-  background: none;
-  accent-color: var(--signal);
-  cursor: pointer;
+.progress-control {
+  gap: 1px;
 }
 .example-result {
   padding: 12px 14px;

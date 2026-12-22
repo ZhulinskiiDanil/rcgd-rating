@@ -18,6 +18,7 @@ const discs = computed(() => route.path === "/disc");
 const gallery = computed(() => route.path === "/engraving");
 const home = computed(() => route.path === "/");
 const soundLevel = useState("river-volume", () => 0.46);
+const soundPercent = computed(() => Math.round(soundLevel.value * 100) + "%");
 const listening = useState("river-enabled", () => false);
 const panel = ref<"menu" | "design" | null>(null);
 const menuButton = ref<HTMLButtonElement>();
@@ -130,13 +131,7 @@ useHead(() => ({
   meta: [
     {
       name: "theme-color",
-      content: dark.value
-        ? playful.value
-          ? "#171818"
-          : "#1c1b19"
-        : playful.value
-          ? "#fff1d2"
-          : "#f5e7d4",
+      content: dark.value ? (playful.value ? "#171818" : "#1c1b19") : "#fff1d2",
     },
   ],
 }));
@@ -262,14 +257,18 @@ useHead(() => ({
             </div>
             <label v-if="listening" class="volume"
               >Громкость
-              <input
-                v-model.number="soundLevel"
-                type="range"
-                min="0.03"
-                max="1"
-                step=".01"
+              <RangeSlider
+                v-model="soundLevel"
+                wave
+                :min="0.03"
+                :max="1"
+                :step="0.01"
                 aria-label="Громкость звуков Невы"
+                :aria-valuetext="soundPercent"
               />
+              <span class="volume-percent" aria-hidden="true">{{
+                soundPercent
+              }}</span>
             </label>
             <NuxtLink
               class="gallery-link"
@@ -381,12 +380,6 @@ useHead(() => ({
   pointer-events: none;
   mask-image: linear-gradient(to top, transparent, #000 22%);
   background:
-    radial-gradient(ellipse at 71% 21%, #fffdf7a8, transparent 58%),
-    radial-gradient(ellipse 66% 64% at 15% 1%, #e0dbcf99, transparent 73%),
-    linear-gradient(124deg, #eeeae0 30%, #e9e4d8 67%, #d1c9b9);
-}
-.festival .dawn {
-  background:
     radial-gradient(ellipse at 12% 65%, #f1e0c8 2%, transparent 53%),
     radial-gradient(ellipse at 70% 14%, #fffdf3aa, transparent 67%),
     linear-gradient(137deg, #e1c8a9, #f2e9d8 43%, #f5eedf 82%, #e2d5bf);
@@ -420,21 +413,18 @@ useHead(() => ({
 .volume {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
   margin-top: 12px;
   padding: 8px 2px 0;
   border-top: 1px solid var(--line);
   font-size: 14px;
 }
-.volume input {
-  flex: 1;
-  min-width: 0;
-  min-height: 32px;
-  padding: 0;
-  accent-color: var(--accent);
-  box-shadow: none;
-  background: none;
-  border: 0;
+.volume-percent {
+  min-width: 4.5ch;
+  font: 660 14px var(--numeric);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
 }
 @media (min-width: 741px) and (max-width: 970px), (max-width: 473px) {
   .brand-zone {

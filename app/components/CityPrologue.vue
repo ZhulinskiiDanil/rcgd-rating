@@ -254,11 +254,16 @@ h1 {
     margin: 0.015em 0 0 0.35em;
     font: 735 1em/0.98 var(--display);
     letter-spacing: -0.055em;
-    color: var(--accent);
   }
   p,
   .actions {
     margin-left: clamp(12px, 4.2vw, 64px);
+  }
+}
+:root[data-theme="light"],
+:root[data-design="sails"] {
+  h1 span + span {
+    color: var(--accent);
   }
   .ts-button {
     background: var(--accent);

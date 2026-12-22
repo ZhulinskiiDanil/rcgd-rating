@@ -34,17 +34,17 @@ const leaders = computed(
     <div
       class="rounds"
       v-if="players"
-      :class="{ podium: playful && leaders.length === 3 }"
+      :class="{ podium: leaders.length === 3 }"
     >
       <img class="crown" src="/scenes/crown.webp" alt="" />
       <img class="shine" src="/scenes/star.webp" alt="" />
       <img class="shine two" src="/scenes/star.webp" alt="" />
-      <template v-if="playful && leaders.length === 3">
+      <template v-if="leaders.length === 3">
         <NuxtLink
           v-for="leader in leaders"
           :key="leader.id"
           :to="'/players/' + leader.id"
-          :aria-label="leader.name"
+          :aria-label="`${leader.rank} место, ${leader.name}`"
           :title="leader.name"
         >
           <UserAvatar :name="leader.name" :url="leader.avatar" size="large" />
@@ -274,17 +274,27 @@ h1 {
     font-size: clamp(26px, 5.33vw, 38px);
     max-width: 74%;
   }
+  .ranking-head:has(.podium) .head-title {
+    width: 67%;
+    h1,
+    .page-intro {
+      max-width: 100%;
+    }
+  }
   .rounds.podium {
-    width: 25%;
+    width: 30%;
     right: 0;
-    top: -8px;
+    top: auto;
   }
   .podium a {
     padding: 2px;
     min-width: 30%;
   }
   .podium a span {
-    display: none;
+    width: clamp(16px, 3vw, 22px);
+    height: clamp(16px, 3vw, 22px);
+    font-size: clamp(11px, 2vw, 14px);
+    bottom: -12%;
   }
 }
 @media (max-width: 470px) {
@@ -301,10 +311,6 @@ h1 {
     width: 24%;
     top: -5px;
   }
-  .rounds.podium {
-    width: 32%;
-    top: 1%;
-  }
   h1,
   :root[data-design="sails"] h1 {
     max-width: 64%;
@@ -314,6 +320,31 @@ h1 {
   }
   :root[data-design="sails"] h1 {
     font-size: 30px;
+  }
+}
+@media (max-width: 520px) {
+  .ranking-head:has(.podium) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(112px, 32vw, 148px);
+    column-gap: 10px;
+    .head-title {
+      display: contents;
+    }
+    h1 {
+      max-width: 100%;
+      font-size: clamp(30px, 8.9vw, 38px);
+    }
+    .page-intro,
+    .direct {
+      grid-column: 1 / -1;
+      max-width: 100%;
+    }
+    .rounds {
+      grid-area: 1 / 2;
+      position: relative;
+      width: 100%;
+      margin-top: 5%;
+    }
   }
 }
 </style>
