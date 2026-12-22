@@ -9,7 +9,7 @@ export function startRelief(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext("webgl2", {
     alpha: true,
     antialias: false,
-    premultipliedAlpha: false,
+    premultipliedAlpha: true,
     depth: true,
     stencil: false,
     powerPreference: "low-power",

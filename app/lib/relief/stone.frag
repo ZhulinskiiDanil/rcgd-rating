@@ -59,7 +59,7 @@ void main() {
   }
   vec2 slope=vec2(dFdx(height),dFdy(height))*uView.y*.075;
   vec3 n=normalize(vec3(-slope,1.));
-  float rim=pow(1.-n.z,3.);
+  float rim=pow(max(0.,1.-n.z),3.);
   vec2 d=gesture.xy;
   float wave=sin(paper.y*17.+uTime*2.+4.*plaster)+cos(13.*paper.x-.47*uTime);
   float motion=length(d)*.48+uSurge*.27;
@@ -74,8 +74,9 @@ void main() {
   vec3 white=mix(vec3(1.,.997,.971),vec3(.98,.986,1.),uDark);
   float spec=max(light,0.)*mix(mix(5.5,4.32,uGallery),1.75,uDark);
   float shadow=max(-light,0.)*mix(1.42,2.51,uDark);
-  float opacity=min(.94,shadow+spec+sheen);
+  float opacity=clamp(shadow+spec+sheen,0.,.94);
   vec3 pigment=light>0.?white:shade;
-  vec3 dyed=mix(pigment,tint,sheen/max(opacity,.00001));
-  color=vec4(dyed,opacity);
+  // Supply premultiplied RGB directly, including on nearly transparent paper.
+  float crest=clamp(sheen,0.,opacity);
+  color=vec4(pigment*(opacity-crest)+tint*crest,opacity);
 }
